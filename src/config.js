@@ -19,7 +19,7 @@ export const config = {
   publicUrl: (process.env.PUBLIC_URL || '').replace(/\/+$/, ''),
   // Forward everything that is not a Folio route to Immich, so Folio can sit in front of it.
   proxy: bool(process.env.FOLIO_PROXY, true),
-  // Add "Folio" and "RinkSide" entries to Immich's sidebar when proxying.
+  // Add a "Folio" entry to Immich's sidebar when proxying.
   inject: bool(process.env.FOLIO_INJECT, true),
   maxUploadBytes: (Number(process.env.FOLIO_MAX_UPLOAD_MB) || 15) * 1024 * 1024,
 };
