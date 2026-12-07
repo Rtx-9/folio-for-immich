@@ -2,10 +2,11 @@
 import { version } from './config.js';
 import { esc, safeJson } from './http.js';
 import { count, LOCALES, strings } from './i18n.js';
-import { fontFaces, FONTS, fontStack, googleFontsHref, mix, readableOn } from './themes.js';
+import { albumEntries, fontFaces, FONTS, fontStack, googleFontsHref, latestBlocks, mix, photoBlocks, readableOn } from './themes.js';
 import { downloadSize, version as wmVersion } from './watermark.js';
 
 const ICONS = {
+  clock: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z"/>',
   back: '<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
   next: '<path d="M4 11h12.17l-5.59-5.59L12 4l8 8-8 8-1.41-1.41L16.17 13H4v-2z"/>',
   download: '<path d="M5 20h14v-2H5v2zm14-9h-4V3H9v8H5l7 7 7-7z"/>',
@@ -437,9 +438,9 @@ function blocksHtml(cfg, ctx) {
   return out;
 }
 
-function footer(cfg) {
+function footer(cfg, extra = '') {
   const f = cfg.footer;
-  const parts = [];
+  const parts = extra ? [extra] : [];
   if (f.text.trim()) parts.push(`<div class="footer-text">${richText(f.text)}</div>`);
   if (f.contactUrl) parts.push(`<a class="btn btn-accent" href="${esc(f.contactUrl)}" rel="noopener">${esc(f.contactLabel || T.getInTouch)}</a>`);
   const powered = f.poweredBy ? `<p class="powered">${esc(T.credit).replace('{immich}', '<a href="https://immich.app" rel="noopener" target="_blank">Immich</a>')}</p>` : '';
@@ -475,6 +476,9 @@ export function renderIndex({ cfg, page, base, albums, origin, preview, edit }) 
   const rendered = new Set();
   const blocks = blocksHtml(cfg, { cfg, base, albums, allowDownload, preview, rendered });
   const firstText = cfg.blocks.find((b) => b.type === 'text' && b.body.trim())?.body || '';
+  // One ZIP of everything, when there is more than one album or block to download.
+  const sections = albumEntries(cfg).length + latestBlocks(cfg).length + photoBlocks(cfg).filter((b) => b.photos.length).length;
+  const pageZip = allowDownload && sections > 1 ? `<a class="btn btn-ghost" href="${esc(base)}/dl/page" download>${icon('download')}<span>${esc(T.downloadPage)}</span> <small>${esc(T.webSize)}</small></a>` : '';
   return `${head(cfg, {
     title: cfg.title,
     description: cfg.share.text || cfg.subtitle || firstText.slice(0, 180),
@@ -488,7 +492,7 @@ ${sectionNav(cfg, rendered)}
 <main id="content">
 ${blocks}
 </main>
-${footer(cfg)}
+${footer(cfg, pageZip)}
 ${toTop(cfg)}
 ${clientConfig({ base, allowDownload, page, cfg, preview, edit })}
 </body>
@@ -562,6 +566,28 @@ export function renderLocked({ cfg, base, error }) {
 <script>
   // Keep a photo link (#p=…) through the password step: the redirect after unlocking inherits it.
   if (location.hash) document.querySelector('.lock-card').action += location.hash;
+</script>
+</body>
+</html>`;
+}
+
+// Before a scheduled page goes live. The time is shown in the visitor's own time zone.
+export function renderSoon({ cfg, page }) {
+  setLang(cfg);
+  const at = page.sharing.startsAt;
+  return `${head(cfg, { title: cfg.title, noindex: true })}
+<body class="view-locked">
+<main class="lock"><div class="lock-card">
+  ${cfg.logo ? logoHtml(cfg) : `<span class="lock-icon">${icon('clock')}</span>`}
+  <h1 class="lock-title">${esc(cfg.title)}</h1>
+  <p class="lock-text">${esc(T.opensOn).replace('{date}', `<time datetime="${esc(at)}">${esc(at.slice(0, 16).replace('T', ' '))} UTC</time>`)}</p>
+</div></main>
+<script>
+  const time = document.querySelector('time');
+  const at = new Date(time.dateTime);
+  time.textContent = at.toLocaleString(${safeJson(LOCALES[lang])}, { dateStyle: 'full', timeStyle: 'short' });
+  // Open by itself when the time comes, if the tab is still open.
+  if (at - Date.now() < 864e5) setTimeout(() => location.reload(), Math.max(at - Date.now(), 0) + 1500);
 </script>
 </body>
 </html>`;

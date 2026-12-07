@@ -80,6 +80,45 @@ export function ownedPage(id, user) {
 }
 
 export const isExpired = (page) => Boolean(page.sharing.expiresAt && new Date(page.sharing.expiresAt) <= new Date());
+export const isScheduled = (page) => Boolean(page.sharing.startsAt && new Date(page.sharing.startsAt) > new Date());
+
+// A copy of the page as a new draft: same blocks and look, no links, password, history or views.
+export function duplicatePage(page, user) {
+  const now = new Date().toISOString();
+  // Uploads belong to one page (deleting it deletes them), so the copy gets its own files.
+  let json = JSON.stringify({ draft: page.draft, watermark: page.sharing.watermark || null });
+  const images = [];
+  for (const image of page.images) {
+    if (!json.includes(image)) continue;
+    const name = `${randomId(10)}${path.extname(image)}`;
+    try {
+      fs.copyFileSync(path.join(uploadsDir, image), path.join(uploadsDir, name));
+    } catch {
+      continue;
+    }
+    json = json.replaceAll(image, name);
+    images.push(name);
+  }
+  const { draft, watermark } = JSON.parse(json);
+  draft.title = `${draft.title} (copy)`.slice(0, 120);
+  const sharing = { ...structuredClone(page.sharing), expiresAt: null, startsAt: null };
+  if (watermark) sharing.watermark = watermark;
+  return pages.insert({
+    id: randomId(),
+    ownerId: user.id,
+    slug: uniqueSlug(draft.title),
+    createdAt: now,
+    updatedAt: now,
+    publishedAt: null,
+    draft,
+    published: null,
+    links: {},
+    images,
+    sharing,
+    password: null,
+    views: 0,
+  });
+}
 export const hasChanges = (page) => !page.published || JSON.stringify(page.draft) !== JSON.stringify(page.published);
 
 export function summary(page) {
@@ -102,6 +141,7 @@ export function summary(page) {
     live: Boolean(page.published),
     hasChanges: hasChanges(page),
     expired: isExpired(page),
+    scheduled: isScheduled(page),
     hasPassword: Boolean(page.password),
     sharing: page.sharing,
     views: page.views || 0,

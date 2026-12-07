@@ -129,7 +129,8 @@ const readZip = async (path) => {
   const count = buf.readUInt32LE(end) === 0x06054b50 ? buf.readUInt16LE(end + 10) : -1;
   const size = buf.readUInt32LE(18);
   const first = buf.subarray(30 + buf.readUInt16LE(26), 30 + buf.readUInt16LE(26) + size);
-  return { status: r.status, type: r.headers.get('content-type'), count, crcOk: buf.readUInt32LE(14) === crc32(first) && buf.readUInt32LE(0) === 0x04034b50 };
+  const name = buf.subarray(30, 30 + buf.readUInt16LE(26)).toString();
+  return { status: r.status, type: r.headers.get('content-type'), count, name, crcOk: buf.readUInt32LE(14) === crc32(first) && buf.readUInt32LE(0) === 0x04034b50 };
 };
 const webBlock = await readZip(`/p/${page.slug}/dl/${photosBlock.id}/web`);
 const blockPhotos = picked.filter((p) => !p.video).length;
@@ -143,6 +144,9 @@ check('visitor-picks allows both sizes', (await status(original)) === 200 && (aw
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: false } } });
 check('downloads off refuses web zips too', (await status(`/p/${page.slug}/dl/${photosBlock.id}/web`)) === 403);
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: true, downloadSize: 'original' } } });
+const pageZip = await readZip(`/p/${page.slug}/dl/page`);
+check('whole page in one web-size zip, a folder per section', pageZip.status === 200 && pageZip.type === 'application/zip' && pageZip.count > webBlock.count && pageZip.name.includes('/') && pageZip.crcOk, JSON.stringify(pageZip));
+check('page offers the whole-page zip', (await (await req(`/p/${page.slug}`)).text()).includes('/dl/page"'));
 
 // --- latest photos block: newest N of an album, nothing older
 const odd = sanitizeDraft({ blocks: [{ type: 'latest', albumId: '../x', count: 500 }] }).blocks[0];
@@ -218,6 +222,12 @@ await api(`/pages/${page.id}/publish`, { method: 'POST' });
 check('a font used by a saved theme is kept when the page stops using it', (await status(`/_folio/img/${fontUp.data.font.slice(5)}`)) === 200);
 await api(`/themes/${savedTheme.data.theme.id}`, { method: 'DELETE' });
 check('delete your theme', !(await api('/themes')).data.themes.some((t) => t.id === savedTheme.data.theme.id));
+await api('/themes/hidden', { method: 'PUT', body: { hidden: [PRESETS[0].id, 'not-a-preset'] } });
+check('hide a built-in theme (unknown ids dropped)', JSON.stringify((await api('/themes')).data.hidden) === JSON.stringify([PRESETS[0].id]));
+const copied = await api('/themes', { method: 'POST', body: { name: 'Copy me', theme: PRESETS[1].theme } });
+const patched = await api(`/themes/${copied.data.theme.id}`, { method: 'PATCH', body: { name: 'Renamed', theme: { ...PRESETS[1].theme, accent: '#123456' } } });
+check('rename your theme and give it a new look', patched.data?.theme.name === 'Renamed' && patched.data.theme.theme.accent === '#123456', JSON.stringify(patched.data));
+await api(`/themes/${copied.data.theme.id}`, { method: 'DELETE' });
 
 // --- language, section menu, back to top, photo protection, link preview
 check('unknown page language falls back to English', sanitizeDraft({ lang: 'xx' }).lang === 'en');
@@ -276,6 +286,33 @@ await api(`/pages/${page.id}/password`, { method: 'POST', body: { password: null
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { expiresAt: '2020-01-01T00:00:00Z' } } });
 check('expired page is 410', (await status(`/p/${page.slug}`)) === 410);
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { expiresAt: null } } });
+
+// --- scheduled start
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { startsAt: new Date(Date.now() + 864e5).toISOString() } } });
+const waiting = await req(`/p/${page.slug}`);
+const soonHtml = await waiting.text();
+check('scheduled page says when it opens', waiting.status === 200 && soonHtml.includes('<time datetime=') && !soonHtml.includes('page.js'), waiting.status);
+check('scheduled page serves no photos or zips', (await status(`/p/${page.slug}/m/${mine[0].id}/${assetId}/thumbnail`)) === 404 && (await status(`/p/${page.slug}/dl/page`)) === 404);
+check('the editor knows it is scheduled', (await api(`/pages/${page.id}`)).data.page.scheduled === true);
+const badExpiry = await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { expiresAt: new Date(Date.now() + 3600e3).toISOString() } } });
+check('expiry before the start is refused', badExpiry.status === 400 && (await api(`/pages/${page.id}`)).data.page.sharing.expiresAt === null);
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { startsAt: new Date(Date.now() - 1000).toISOString() } } });
+check('page opens once the start time passes', (await status(`/p/${page.slug}`)) === 200);
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { startsAt: null } } });
+
+// --- QR code & duplicate
+const pageQr = await req(`/_folio/api/pages/${page.id}/qr`, { headers: AUTH });
+check('page QR code is an SVG', pageQr.status === 200 && pageQr.headers.get('content-type') === 'image/svg+xml' && (await pageQr.text()).startsWith('<svg'));
+const dup = await api(`/pages/${page.id}/duplicate`, { method: 'POST' });
+const orig = await stored(page.id);
+const dupStored = dup.data?.page && (await stored(dup.data.page.id));
+check(
+  'duplicate is a new draft with the same blocks',
+  dup.status === 201 && dupStored.slug !== orig.slug && !dupStored.published && dupStored.draft.blocks.length === orig.draft.blocks.length && dupStored.draft.title.endsWith('(copy)'),
+  JSON.stringify(dup.data?.page?.slug),
+);
+check('duplicate has its own uploads and no password or views', dupStored.password === null && dupStored.views === 0 && !dupStored.images.some((i) => orig.images.includes(i)));
+await api(`/pages/${dup.data.page.id}`, { method: 'DELETE' });
 const other = await api('/pages', { method: 'POST', body: { title: 'Smoke test', template: 'blank' } });
 check('blank template has no blocks', other.data.page.draft.blocks.length === 0);
 check('duplicate titles get unique slugs', other.data.page.slug !== page.slug, other.data.page.slug);
@@ -311,6 +348,8 @@ const inbox = async () => {
 const setNotify = (notify) => api('/settings', { method: 'PUT', body: { notify } });
 check('notification address must be http(s)', (await setNotify({ url: 'ftp://example.com/x' })).status === 400);
 check('notification address saved', (await setNotify({ url: `${MOCK}/_capture/folio-smoke` })).data?.notify?.opens === true);
+check('hidden themes survive saving notifications', (await api('/themes')).data.hidden.includes(PRESETS[0].id));
+await api('/themes/hidden', { method: 'PUT', body: { hidden: [] } });
 const before = (await inbox()).length;
 check('test notification sends', (await api('/settings/test', { method: 'POST' })).status === 200);
 let got = (await inbox()).slice(before);

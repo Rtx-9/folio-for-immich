@@ -32,6 +32,7 @@ export function load() {
     flush();
   }
   db.themes ??= {};
+  db.hiddenPresets ??= {};
   db.settings ??= {};
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
@@ -79,6 +80,12 @@ export const themes = {
     db.themes[userId] = themes.list(userId).filter((t) => t.id !== id);
     save();
   },
+  update(userId, id, patch) {
+    const theme = themes.list(userId).find((t) => t.id === id);
+    if (theme) Object.assign(theme, patch);
+    save();
+    return theme;
+  },
   // Uploaded font files that a saved theme still uses (they must not be cleaned up).
   files: () =>
     new Set(
@@ -88,6 +95,16 @@ export const themes = {
         .filter((f) => f?.startsWith('file:'))
         .map((f) => f.slice(5)),
     ),
+};
+
+// Built-in themes someone hid from their theme lists, by Immich user id.
+export const hiddenPresets = {
+  get: (userId) => db.hiddenPresets[userId] || [],
+  set(userId, ids) {
+    db.hiddenPresets[userId] = ids;
+    save();
+    return ids;
+  },
 };
 
 export const pages = {

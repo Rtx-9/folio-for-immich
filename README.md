@@ -29,7 +29,8 @@ clients, guests or family.
   own: **any Google Font** by name, or **upload a font file** (WOFF2, WOFF, TTF, OTF).
   Pick any **colors** for the background, text, accent, headings and cards, and tune text
   size, spacing, photo corners, frames and hover, and button and link style.
-  **Save your own look** as a theme and reuse it on other pages.
+  **Save your own look** as a theme and reuse it on other pages. Rename, copy or delete
+  your themes, copy a built-in theme to make it your own, and hide the ones you never use.
 - **Motion:** pages open with a short intro, photos fade up as visitors scroll and settle
   in as they load, and the Lively setting adds a parallax cover. Off for anyone whose
   device asks for less motion.
@@ -43,7 +44,8 @@ clients, guests or family.
   per-photo download. Links ending in `#p=<album or block>.<photo>` open straight to
   that photo, even through the password page. On a computer, **Send to my phone** shows a
   QR code that opens the current photo on your phone. **ZIP downloads** of whole albums and photo blocks, as **originals,
-  web size** (about 1440 px), or let the visitor choose.
+  web size** (about 1440 px), or let the visitor choose. Pages with more than one album or
+  block also offer the **whole page in one ZIP** (web size, a folder per album or block).
 - **Page language:** buttons, dates and messages visitors see in English, Finnish,
   Swedish, German, French or Spanish.
 - **Section menu and back-to-top button:** an optional bar that jumps to each headed
@@ -56,10 +58,14 @@ clients, guests or family.
   Discord webhook or a Telegram bot.
 - **Password protection, expiry dates, download on/off, hide from search engines.**
   These take effect immediately, even on a page that is already live.
+- **Scheduled opening:** publish now and pick when the page opens. Until then visitors
+  see the date and time it opens (in their own time zone), and no photos.
 - **Draft → Publish** with a live desktop/tablet/phone preview. **Version history** keeps
   the last 20 published versions; bring any of them back as your draft. Custom page address
   (`/p/your-name`), link previews for WhatsApp/iMessage with your own description and
   image, and a view counter. When the page has a logo, browser tabs show it as the icon.
+  **Duplicate** a page to start the next one, and get a **QR code** of the page link
+  (PNG or SVG) to print on invitations or table cards.
 
 ## How it works
 

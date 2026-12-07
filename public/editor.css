@@ -1112,6 +1112,56 @@ img {
 }
 
 /* theme presets */
+.preset-cell {
+  display: grid;
+}
+.preset-more {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.preset-more .icon {
+  width: 18px;
+  height: 18px;
+}
+.preset-cell:hover .preset-more,
+.preset-more:focus-visible,
+.preset-cell:has(.menu) .preset-more {
+  opacity: 1;
+}
+@media (hover: none) {
+  .preset-more {
+    opacity: 1;
+  }
+}
+.preset-cell .menu {
+  top: 40px;
+  right: auto;
+  left: 4px;
+}
+.qr-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.qr-box .qr {
+  border-radius: 8px;
+  background: #fff;
+  image-rendering: pixelated;
+}
 .presets {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1529,6 +1579,18 @@ img {
   box-shadow: var(--shadow);
   font-weight: 500;
   animation: rise 0.2s ease;
+}
+.toast-action {
+  margin: -4px -8px -4px 4px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  pointer-events: auto;
 }
 .toast.is-error {
   background: var(--danger);

@@ -54,6 +54,8 @@ const STRINGS = {
     qrAlt: 'QR code for this photo',
     qrText: 'Scan with your phone camera to open this photo there.',
     part: 'Part',
+    opensOn: 'This page opens on {date}.',
+    downloadPage: 'Download the whole page',
   },
   fi: {
     day: ['päivä', 'päivää'],
@@ -103,6 +105,8 @@ const STRINGS = {
     qrAlt: 'Tämän kuvan QR-koodi',
     qrText: 'Skannaa puhelimen kameralla, niin kuva aukeaa siellä.',
     part: 'Osa',
+    opensOn: 'Sivu avautuu {date}.',
+    downloadPage: 'Lataa koko sivu',
   },
   sv: {
     day: ['dag', 'dagar'],
@@ -152,6 +156,8 @@ const STRINGS = {
     qrAlt: 'QR-kod för den här bilden',
     qrText: 'Skanna med mobilkameran för att öppna bilden där.',
     part: 'Del',
+    opensOn: 'Sidan öppnas {date}.',
+    downloadPage: 'Ladda ner hela sidan',
   },
   de: {
     day: ['Tag', 'Tage'],
@@ -201,6 +207,8 @@ const STRINGS = {
     qrAlt: 'QR-Code für dieses Foto',
     qrText: 'Mit der Handykamera scannen, um das Foto dort zu öffnen.',
     part: 'Teil',
+    opensOn: 'Diese Seite öffnet am {date}.',
+    downloadPage: 'Ganze Seite herunterladen',
   },
   fr: {
     day: ['jour', 'jours'],
@@ -250,6 +258,8 @@ const STRINGS = {
     qrAlt: 'QR code de cette photo',
     qrText: 'Scannez avec l’appareil photo de votre téléphone pour y ouvrir cette photo.',
     part: 'Partie',
+    opensOn: 'Cette page ouvrira le {date}.',
+    downloadPage: 'Télécharger toute la page',
   },
   es: {
     day: ['día', 'días'],
@@ -299,6 +309,8 @@ const STRINGS = {
     qrAlt: 'Código QR de esta foto',
     qrText: 'Escanéalo con la cámara del móvil para abrir esta foto allí.',
     part: 'Parte',
+    opensOn: 'Esta página se abrirá el {date}.',
+    downloadPage: 'Descargar toda la página',
   },
 };
 

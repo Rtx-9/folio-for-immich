@@ -31,8 +31,10 @@ import * as immich from './immich.js';
 import {
   createPage,
   deletePage,
+  duplicatePage,
   ensureLinks,
   isExpired,
+  isScheduled,
   ownedPage,
   pruneImages,
   pruneLinks,
@@ -47,9 +49,9 @@ import * as proxy from './proxy.js';
 import { writeZip } from './zip.js';
 import { cleanWatermark, downloadSize, isOn, loadSharp, version as wmVersion, watermarked } from './watermark.js';
 import { cleanSettings, notify, publicSettings, send as sendNotification, sendBell } from './notify.js';
-import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
+import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage, renderSoon } from './render.js';
 import { LANGS, strings } from './i18n.js';
-import { load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
+import { hiddenPresets, load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
 import { albumEntries, FONTS, latestBlocks, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, STYLE_DEFAULTS, TEMPLATES } from './themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -214,6 +216,40 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     return res.end(svg);
   }
 
+  // The whole page as one ZIP, a folder per album or block. Web size only.
+  // shortcut: no originals here (a page can pass 4 GB, which needs ZIP64 or parts); each album and block has its own originals ZIP.
+  if (rest === '/dl/page') {
+    if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
+    if (isOn(page) && !(await loadSharp())) throw new HttpError(503, 'Watermarking isn’t available on this server.');
+    const albums = await resolveAlbums(page, cfg, base);
+    const sections = cfg.blocks.flatMap((b) =>
+      b.type === 'albums' ? b.albums.map((a) => ({ ref: a.albumId, title: albums.get(a.albumId)?.title })) : blocks.has(b.id) || latest.has(b.id) ? [{ ref: b.id, title: b.heading }] : [],
+    );
+    const photoIds = async (ref) => {
+      if (latest.has(ref)) return (await newest(ref)).filter((a) => !a.video).map((a) => a.id);
+      if (blocks.has(ref)) return blocks.get(ref).photos.filter((p) => !p.video).map((p) => p.id);
+      const { key } = linkOf(ref);
+      const album = await cached(`album:${key}`, 60_000, () => immich.getAlbum(ref, { key }));
+      const assets = await cached(`assets:${key}:${album.order}`, 60_000, () => immich.albumAssets(ref, { key }, album.order));
+      return assets.filter((a) => !a.video).map((a) => a.id);
+    };
+    async function* files() {
+      const used = new Set();
+      for (const s of sections) {
+        if (!allowed(s.ref) || albums.get(s.ref)?.missing) continue;
+        let folder = String(s.title || cfg.title || 'Photos').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80) || 'Photos';
+        for (let i = 2, first = folder; used.has(folder.toLowerCase()); i++) folder = `${first} (${i})`;
+        used.add(folder.toLowerCase());
+        const ids = await photoIds(s.ref).catch(() => []);
+        for await (const f of webPhotos(ids, linkOf(s.ref).key, page)) yield { ...f, name: `${folder}/${f.name}` };
+      }
+    }
+    if (!preview) notify(page, req, 'download', `Someone downloaded all of “${cfg.title}” (web size).`, 'page');
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': zipName(`${cfg.title} (web size)`, 0, 1), 'cache-control': 'no-store' });
+    await writeZip(res, files());
+    return;
+  }
+
   if ((m = rest.match(/^\/dl\/([0-9a-f-]+)(?:\/(\d+|web))?$/i))) {
     const [, ref, part] = m;
     if (!allowed(ref)) throw new HttpError(404, 'Not found');
@@ -268,6 +304,11 @@ async function publicRoutes(req, res, url) {
   }
   if (isExpired(page)) {
     return sendHtml(res, 410, renderMessage('This page has expired', 'Ask the person who shared it for a new link.', 410));
+  }
+  // Scheduled: published already, but nothing is shown (photos included) until the start time.
+  if (isScheduled(page)) {
+    if (m[2] && m[2] !== '/') throw new HttpError(404, 'Not found');
+    return sendHtml(res, 200, renderSoon({ cfg: page.published, page }));
   }
   const base = `/p/${page.slug}`;
   const rest = m[2] || '';
@@ -411,7 +452,21 @@ async function editorApi(req, res, url) {
   }
 
   // Your own saved themes.
-  if (p === '/themes' && method === 'GET') return sendJson(res, 200, { themes: themes.list(user.id) });
+  if (p === '/themes' && method === 'GET') return sendJson(res, 200, { themes: themes.list(user.id), hidden: hiddenPresets.get(user.id) });
+  if (p === '/themes/hidden' && method === 'PUT') {
+    const { hidden } = await readJson(req);
+    const ids = new Set(PRESETS.map((x) => x.id));
+    return sendJson(res, 200, { hidden: hiddenPresets.set(user.id, [...new Set(Array.isArray(hidden) ? hidden : [])].filter((id) => ids.has(id))) });
+  }
+  if ((m = p.match(/^\/themes\/([a-f0-9]{12})$/)) && method === 'PATCH') {
+    const { name, theme } = await readJson(req);
+    const patch = {};
+    if (typeof name === 'string' && name.trim()) patch.name = name.trim().slice(0, 40);
+    if (theme && typeof theme === 'object') patch.theme = sanitizeDraft({ theme }).theme;
+    const saved = themes.update(user.id, m[1], patch);
+    if (!saved) throw new HttpError(404, 'Theme not found');
+    return sendJson(res, 200, { theme: saved });
+  }
   if (p === '/themes' && method === 'POST') {
     const { name, theme } = await readJson(req);
     if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Give the theme a name.');
@@ -527,6 +582,15 @@ async function editorApi(req, res, url) {
         page.sharing.watermark = w;
       }
       if (typeof s.noindex === 'boolean') page.sharing.noindex = s.noindex;
+      const dates = { startsAt: page.sharing.startsAt ?? null, expiresAt: page.sharing.expiresAt };
+      if (s.startsAt !== undefined) {
+        if (s.startsAt === null || s.startsAt === '') page.sharing.startsAt = null;
+        else {
+          const date = new Date(s.startsAt);
+          if (Number.isNaN(date.getTime())) throw new HttpError(400, 'Invalid start date');
+          page.sharing.startsAt = date.toISOString();
+        }
+      }
       if (s.expiresAt !== undefined) {
         if (s.expiresAt === null || s.expiresAt === '') page.sharing.expiresAt = null;
         else {
@@ -534,6 +598,10 @@ async function editorApi(req, res, url) {
           if (Number.isNaN(date.getTime())) throw new HttpError(400, 'Invalid expiry date');
           page.sharing.expiresAt = date.toISOString();
         }
+      }
+      if (page.sharing.startsAt && page.sharing.expiresAt && page.sharing.startsAt >= page.sharing.expiresAt) {
+        Object.assign(page.sharing, dates);
+        throw new HttpError(400, 'The page has to go live before it expires.');
       }
       await syncLinkSettings(page, auth);
     }
@@ -548,6 +616,20 @@ async function editorApi(req, res, url) {
     else throw new HttpError(400, 'Use at least 4 characters.');
     touch();
     return sendJson(res, 200, { page: editorView(page) });
+  }
+
+  if (sub === '/duplicate' && method === 'POST') {
+    const copy = duplicatePage(page, user);
+    const linkErrors = await ensureLinks(copy, auth);
+    return sendJson(res, 201, { page: editorView(copy), linkErrors });
+  }
+  // QR code of the public link, for invitations and table cards.
+  if (sub === '/qr' && method === 'GET') {
+    const qr = qrcode(0, 'M');
+    qr.addData(`${origin(req, config.publicUrl)}/p/${page.slug}`);
+    qr.make();
+    res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff' });
+    return res.end(qr.createSvgTag({ cellSize: 8, margin: 4 }));
   }
 
   if (sub === '/publish' && method === 'POST') {

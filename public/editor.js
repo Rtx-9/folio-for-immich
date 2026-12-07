@@ -30,6 +30,9 @@ const PATHS = {
   copy: 'M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z',
   external: 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
   more: 'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  download: 'M5 20h14v-2H5v2zm14-9h-4V3H9v8H5l7 7 7-7z',
+  pencil: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  refresh: 'M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
   upload: 'M5 20h14v-2H5v2zM9 16h6v-6h4l-7-7-7 7h4v6z',
   image: 'M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z',
   lock: 'M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z',
@@ -129,10 +132,15 @@ async function api(path, { method = 'GET', body, raw, headers = {} } = {}) {
   return data;
 }
 
-function toast(message, { error = false } = {}) {
-  const el = h('div', { class: `toast${error ? ' is-error' : ''}`, role: error ? 'alert' : 'status' }, message);
+function toast(message, { error = false, action } = {}) {
+  const el = h(
+    'div',
+    { class: `toast${error ? ' is-error' : ''}`, role: error ? 'alert' : 'status' },
+    message,
+    action ? h('button', { class: 'toast-action', onclick: () => (el.remove(), action.run()) }, action.label) : null,
+  );
   document.getElementById('toasts').append(el);
-  setTimeout(() => el.remove(), error ? 5000 : 2600);
+  setTimeout(() => el.remove(), error ? 5000 : action ? 6000 : 2600);
 }
 
 function modal({ title, body, foot, wide = false, onClose }) {
@@ -455,6 +463,7 @@ async function showList() {
 function statusChip(p) {
   if (p.expired) return h('span', { class: 'chip chip-expired' }, 'Expired');
   if (!p.live) return h('span', { class: 'chip' }, 'Draft');
+  if (p.scheduled) return h('span', { class: 'chip chip-changes' }, 'Scheduled');
   if (p.hasChanges) return h('span', { class: 'chip chip-changes' }, 'Unpublished changes');
   return h('span', { class: 'chip chip-live' }, 'Live');
 }
@@ -486,32 +495,38 @@ function pageCard(p) {
   );
 }
 
-function presetGrid(selected, onPick, list = state.meta.presets) {
+// actions(p): menu items for a theme's ⋯ button, or nothing.
+function presetGrid(selected, onPick, list = state.meta.presets, actions = null) {
   const grid = h('div', { class: 'presets' });
   for (const p of list) {
-    grid.append(
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'preset',
-          'aria-pressed': String(p.id === selected),
-          'data-preset': p.id,
-          title: p.blurb,
-          onclick: () => {
-            grid.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === p.id)));
-            onPick(p);
-          },
+    const card = h(
+      'button',
+      {
+        type: 'button',
+        class: 'preset',
+        'aria-pressed': String(p.id === selected),
+        'data-preset': p.id,
+        title: p.blurb,
+        onclick: () => {
+          grid.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === p.id)));
+          onPick(p);
         },
-        h(
-          'span',
-          { class: 'preset-swatch', style: { background: p.theme.bg, color: p.theme.text } },
-          h('span', { class: 'bar', style: { background: p.theme.accent } }),
-          h('span', { class: 'aa', style: { fontFamily: fontStack(p.theme.heading), fontWeight: p.theme.headingWeight === 'bold' ? 700 : 400 } }, 'Aa'),
-        ),
-        h('span', { class: 'preset-name' }, p.name, h('small', {}, p.blurb)),
+      },
+      h(
+        'span',
+        { class: 'preset-swatch', style: { background: p.theme.bg, color: p.theme.text } },
+        h('span', { class: 'bar', style: { background: p.theme.accent } }),
+        h('span', { class: 'aa', style: { fontFamily: fontStack(p.theme.heading), fontWeight: p.theme.headingWeight === 'bold' ? 700 : 400 } }, 'Aa'),
       ),
+      h('span', { class: 'preset-name' }, p.name, h('small', {}, p.blurb)),
     );
+    if (!actions) {
+      grid.append(card);
+      continue;
+    }
+    const cell = h('div', { class: 'preset-cell menu-wrap' }, card);
+    cell.append(h('button', { type: 'button', class: 'preset-more', 'aria-label': `More for ${p.name}`, title: 'Copy, rename, delete…', 'data-menu-toggle': '', onclick: () => menu(cell, actions(p)) }, icon('more')));
+    grid.append(cell);
   }
   return grid;
 }
@@ -523,58 +538,135 @@ function applyTheme(p) {
   changed({ rerender: true });
 }
 
-// "Your themes": the ones you saved, plus saving the current look as one.
-function myThemes(t, apply) {
-  if (state.themes === undefined) {
-    state.themes = [];
-    api('/themes')
-      .then((r) => {
-        state.themes = r.themes;
-        renderPanel();
-      })
-      .catch(() => {});
-  }
-  const mine = state.themes.map((x) => ({ id: `my-${x.id}`, name: x.name, blurb: 'Your theme', theme: x.theme, savedId: x.id }));
-  const current = mine.find((x) => x.id === t.preset);
-  const save = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, icon('plus'), 'Save this look as a theme');
-  save.addEventListener('click', () => {
-    const name = h('input', { class: 'input', maxlength: 40, placeholder: 'e.g. My wedding look', 'aria-label': 'Theme name' });
-    const ok = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save theme');
-    const form = h('form', {}, field('Name', name, { hint: 'Saves the colors, fonts, text sizes and photo and button styles. Use it on any page.' }));
-    const m = modal({ title: 'Save as your theme', body: form, foot: [h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, 'Cancel'), ok] });
-    const submit = async (e) => {
+// Your saved themes and the built-ins you hid. Loaded once, in the background.
+function loadThemes() {
+  state.themesLoad ||= api('/themes')
+    .then((r) => Object.assign(state, { themes: r.themes, hidden: r.hidden || [] }))
+    .catch(() => Object.assign(state, { themes: [], hidden: [] }));
+  return state.themesLoad;
+}
+const visiblePresets = () => state.meta.presets.filter((p) => !(state.hidden || []).includes(p.id));
+
+// Ask for a name. Resolves to the name, or null if cancelled.
+function nameDialog({ title, value = '', confirm, hint }) {
+  return new Promise((resolve) => {
+    let done = false;
+    const name = h('input', { class: 'input', maxlength: 40, value, placeholder: 'e.g. My wedding look', 'aria-label': 'Theme name' });
+    const ok = h('button', { class: 'btn btn-primary', type: 'submit' }, confirm);
+    const form = h('form', {}, field('Name', name, { hint }));
+    const m = modal({ title, body: form, foot: [h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, 'Cancel'), ok], onClose: () => done || resolve(null) });
+    const submit = (e) => {
       e?.preventDefault();
       if (!name.value.trim()) return name.focus();
-      ok.disabled = true;
-      try {
-        const { theme } = await api('/themes', { method: 'POST', body: { name: name.value, theme: state.draft.theme } });
-        state.themes.push(theme);
-        state.draft.theme.preset = `my-${theme.id}`;
-        changed({ rerender: true });
-        m.close();
-        toast(`Theme “${theme.name}” saved`);
-      } catch (err) {
-        ok.disabled = false;
-        toast(err.message, { error: true });
-      }
+      done = true;
+      m.close();
+      resolve(name.value.trim());
     };
     form.addEventListener('submit', submit);
     ok.addEventListener('click', submit);
-    setTimeout(() => name.focus(), 30);
+    setTimeout(() => (name.focus(), name.select()), 30);
   });
-  const remove = current
-    ? h('button', {
-        type: 'button',
-        class: 'btn btn-ghost btn-sm',
-        onclick: async () => {
-          if (!confirm(`Delete your theme “${current.name}”? Pages using it keep their look.`)) return;
-          await api(`/themes/${current.savedId}`, { method: 'DELETE' }).catch((err) => toast(err.message, { error: true }));
-          state.themes = state.themes.filter((x) => x.id !== current.savedId);
-          renderPanel();
-        },
-      }, icon('trash'), `Delete “${current.name}”`)
-    : null;
-  return h('div', { class: 'my-themes' }, mine.length ? [h('div', { class: 'label' }, 'Your themes'), presetGrid(t.preset, apply, mine)] : null, h('div', { class: 'row' }, save, remove), mine.length ? h('div', { class: 'label' }, 'Built in') : null);
+}
+
+async function saveTheme(name, theme, message) {
+  try {
+    const { theme: saved } = await api('/themes', { method: 'POST', body: { name, theme } });
+    state.themes.push(saved);
+    renderPanel();
+    toast(message || `Theme “${saved.name}” saved`);
+    return saved;
+  } catch (err) {
+    toast(err.message, { error: true });
+  }
+}
+
+async function patchTheme(x, body, message) {
+  try {
+    const { theme } = await api(`/themes/${x.savedId}`, { method: 'PATCH', body });
+    state.themes = state.themes.map((t) => (t.id === theme.id ? theme : t));
+    renderPanel();
+    toast(message);
+  } catch (err) {
+    toast(err.message, { error: true });
+  }
+}
+
+async function setHidden(hidden, message, undo) {
+  try {
+    state.hidden = (await api('/themes/hidden', { method: 'PUT', body: { hidden } })).hidden;
+    renderPanel();
+    toast(message, undo ? { action: { label: 'Undo', run: undo } } : {});
+  } catch (err) {
+    toast(err.message, { error: true });
+  }
+}
+
+const copyName = (name) => `${name} copy`.slice(0, 40);
+
+// Menu items for a built-in theme.
+const builtInActions = (p) => [
+  { label: 'Copy to your themes', icon: 'copy', run: () => saveTheme(copyName(p.name), { ...state.meta.styleDefaults, ...p.theme }, `Copied to your themes as “${copyName(p.name)}”`) },
+  {
+    label: 'Hide',
+    icon: 'hide',
+    run: () => {
+      const before = state.hidden;
+      setHidden([...before, p.id], `“${p.name}” hidden`, () => setHidden(before, `“${p.name}” is back`));
+    },
+  },
+];
+
+// Menu items for one of your themes.
+const myThemeActions = (x) => [
+  {
+    label: 'Rename',
+    icon: 'pencil',
+    run: async () => {
+      const name = await nameDialog({ title: 'Rename theme', value: x.name, confirm: 'Rename' });
+      if (name && name !== x.name) patchTheme(x, { name }, 'Theme renamed');
+    },
+  },
+  { label: 'Replace with the current look', icon: 'refresh', run: () => patchTheme(x, { theme: state.draft.theme }, `“${x.name}” now has this page’s look`) },
+  { label: 'Copy', icon: 'copy', run: () => saveTheme(copyName(x.name), x.theme, `Copied as “${copyName(x.name)}”`) },
+  '-',
+  {
+    label: 'Delete',
+    icon: 'trash',
+    danger: true,
+    run: async () => {
+      try {
+        await api(`/themes/${x.savedId}`, { method: 'DELETE' });
+      } catch (err) {
+        return toast(err.message, { error: true });
+      }
+      state.themes = state.themes.filter((t) => t.id !== x.savedId);
+      renderPanel();
+      toast(`“${x.name}” deleted`, { action: { label: 'Undo', run: () => saveTheme(x.name, x.theme, `“${x.name}” is back`) } });
+    },
+  },
+];
+
+// "Your themes": the ones you saved, plus saving the current look as one.
+function myThemes(t, apply) {
+  if (!state.themes) loadThemes().then(() => state.page && renderPanel());
+  const mine = (state.themes || []).map((x) => ({ id: `my-${x.id}`, name: x.name, blurb: 'Your theme', theme: x.theme, savedId: x.id }));
+  const save = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, icon('plus'), 'Save this look as a theme');
+  save.addEventListener('click', async () => {
+    const name = await nameDialog({ title: 'Save as your theme', confirm: 'Save theme', hint: 'Saves the colors, fonts, text sizes and photo and button styles. Use it on any page.' });
+    if (!name) return;
+    const saved = await saveTheme(name, state.draft.theme);
+    if (saved) {
+      state.draft.theme.preset = `my-${saved.id}`;
+      changed({ rerender: true });
+    }
+  });
+  return h(
+    'div',
+    { class: 'my-themes' },
+    mine.length ? [h('div', { class: 'label' }, 'Your themes'), presetGrid(t.preset, apply, mine, myThemeActions)] : null,
+    h('div', { class: 'row' }, save),
+    mine.length ? h('div', { class: 'label' }, 'Built in') : null,
+  );
 }
 
 // Tiny schematic of a template: header shape + one bar per block.
@@ -602,16 +694,24 @@ function templateArt(t) {
   return svgEl(hero + body);
 }
 
-function newPageDialog({ albumIds = [] } = {}) {
+async function newPageDialog({ albumIds = [] } = {}) {
+  await loadThemes();
+  const visible = visiblePresets();
+  // A template's theme may be one you hid: start from the first one you kept instead.
+  const usable = (id) => (visible.some((p) => p.id === id) ? id : visible[0]?.id || id);
   let template = state.meta.templates.find((t) => t.id === 'delivery') || state.meta.templates[0];
-  let preset = template.preset;
+  let preset = usable(template.preset);
   let presetTouched = false;
   const title = h('input', { class: 'input', id: 'new-page-title', placeholder: 'e.g. Emma & Jonas — Wedding', maxlength: 120 });
   const create = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Create page');
-  const presets = presetGrid(preset, (p) => {
-    preset = p.id;
-    presetTouched = true;
-  });
+  const presets = presetGrid(
+    preset,
+    (p) => {
+      preset = p.id;
+      presetTouched = true;
+    },
+    visible,
+  );
   const templates = h(
     'div',
     { class: 'choices templates' },
@@ -628,8 +728,8 @@ function newPageDialog({ albumIds = [] } = {}) {
             template = t;
             templates.querySelectorAll('.choice').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.template === t.id)));
             if (!presetTouched) {
-              preset = t.preset;
-              presets.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === t.preset)));
+              preset = usable(t.preset);
+              presets.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === preset)));
             }
           },
         },
@@ -898,6 +998,7 @@ function openMoreMenu(wrap) {
     p.live && p.hasChanges && { label: 'Discard unpublished changes', icon: 'undo', run: discardChanges },
     p.live && { label: 'Version history', icon: 'history', run: historyDialog },
     p.live && { label: 'Unpublish', icon: 'hide', run: unpublish },
+    { label: 'Duplicate page', icon: 'copy', run: duplicatePageFlow },
     '-',
     { label: 'Delete page', icon: 'trash', danger: true, run: deletePageFlow },
   ]);
@@ -1066,6 +1167,19 @@ async function unpublish() {
   updateChrome();
   renderPanel();
   toast('Page unpublished');
+}
+
+// A copy as a new draft: same blocks and look. Not published, no password.
+async function duplicatePageFlow() {
+  try {
+    if (state.saveTimer || state.saving) await saveDraft();
+    const { page, linkErrors } = await api(`/pages/${state.page.id}/duplicate`, { method: 'POST' });
+    reportLinkErrors(linkErrors);
+    navigate(`/folio/${page.id}`);
+    toast('Copy made. This is the copy.');
+  } catch (err) {
+    toast(err.message, { error: true });
+  }
 }
 
 async function deletePageFlow() {
@@ -2393,9 +2507,12 @@ function designTab() {
   return [
     section(
       'Theme',
-      `${state.meta.presets.length} looks to start from — tweak anything below.`,
+      `${visiblePresets().length} looks to start from — tweak anything below.`,
       myThemes(t, applyTheme),
-      presetGrid(t.preset, applyTheme),
+      presetGrid(t.preset, applyTheme, visiblePresets(), builtInActions),
+      state.hidden?.length
+        ? h('button', { class: 'linklike', style: { marginTop: '12px' }, onclick: () => setHidden([], 'Hidden themes are back') }, `Show ${plural(state.hidden.length, 'hidden theme')}`)
+        : null,
     ),
     section(
       'Colors',
@@ -2682,6 +2799,28 @@ function sharingTab() {
     patchPage({ sharing: { expiresAt: v ? new Date(`${v}T23:59:59`).toISOString() : null } }, v ? 'Expiry date set' : 'Expiry removed');
   });
 
+  // Goes live at a set time. Publishing makes the links now; visitors wait until then.
+  const toLocalTime = (d) => `${toLocalDate(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const starts = p.sharing.startsAt ? new Date(p.sharing.startsAt) : null;
+  const startInput = h('input', { class: 'input', type: 'datetime-local', value: starts ? toLocalTime(starts) : '', 'aria-label': 'Goes live at' });
+  startInput.addEventListener('change', () => {
+    const v = startInput.value;
+    patchPage({ sharing: { startsAt: v ? new Date(v).toISOString() : null } }, v ? 'Start time set' : 'Start time removed');
+  });
+
+  // QR code of the page link, to print on invitations and cards.
+  const qrSrc = `/_folio/api/pages/${p.id}/qr?v=${encodeURIComponent(p.slug)}`;
+  const qrPng = async () => {
+    const img = new Image();
+    img.src = qrSrc;
+    await img.decode();
+    const canvas = h('canvas', { width: 1200, height: 1200 });
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, 1200, 1200);
+    h('a', { href: canvas.toDataURL('image/png'), download: `${p.slug}-qr.png` }).click();
+  };
+
   return [
     section(
       'Page link',
@@ -2698,16 +2837,36 @@ function sharingTab() {
         : null,
     ),
     section(
+      'QR code',
+      p.live ? 'Print it on invitations or table cards. It opens the page link.' : 'It opens the page link, which works once you publish.',
+      h(
+        'div',
+        { class: 'qr-box' },
+        h('img', { class: 'qr', src: qrSrc, alt: `QR code for ${pageUrl(p.slug)}`, width: 132, height: 132 }),
+        h(
+          'div',
+          { class: 'inline-actions' },
+          h('button', { class: 'btn btn-outline btn-sm', onclick: () => qrPng().catch((err) => toast(err.message, { error: true })) }, icon('download'), 'PNG'),
+          h('a', { class: 'btn btn-ghost btn-sm', href: qrSrc, download: `${p.slug}-qr.svg` }, icon('download'), 'SVG'),
+        ),
+      ),
+    ),
+    section(
       'Access',
       'These apply right away, even to the live page.',
       pwBox,
+      field('Goes live', h('div', { style: { display: 'flex', gap: '8px' } }, startInput, starts ? h('button', { class: 'btn btn-ghost', onclick: () => patchPage({ sharing: { startsAt: null } }, 'Start time removed') }, 'Clear') : null), {
+        hint: p.scheduled
+          ? 'Until then visitors see the date and time it opens, and no photos.'
+          : 'Optional. Publish, and visitors see a “opens on…” note until this time. A time in the future also takes a live page offline until then.',
+      }),
       field('Expires', h('div', { style: { display: 'flex', gap: '8px' } }, dateInput, expires ? h('button', { class: 'btn btn-ghost', onclick: () => patchPage({ sharing: { expiresAt: null } }, 'Expiry removed') }, 'Clear') : null), {
         hint: p.expired ? 'This page has expired. Pick a later date to bring it back.' : 'After this date the page shows an “expired” note and its share links stop working.',
       }),
       h(
         'div',
         { style: { marginTop: '12px' } },
-        toggle(p.sharing.allowDownload, 'Allow downloads', 'Single photos and ZIPs of albums and photo blocks', { onChange: (v) => patchPage({ sharing: { allowDownload: v } }) }),
+        toggle(p.sharing.allowDownload, 'Allow downloads', 'Single photos, ZIPs of albums and photo blocks, and the whole page in web size', { onChange: (v) => patchPage({ sharing: { allowDownload: v } }) }),
         p.sharing.allowDownload
           ? field(
               'Download size',
@@ -2771,6 +2930,7 @@ function sharingTab() {
     state.meta = await api('/meta');
     loadFonts();
     state.user = (await api('/me')).user;
+    loadThemes();
   } catch (err) {
     if (err.status === 401) return showLogin();
     app.replaceChildren(h('div', { class: 'center-screen' }, h('div', { class: 'login-card' }, h('h1', {}, 'Folio can’t start'), h('p', {}, err.message))));
