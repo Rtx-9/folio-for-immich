@@ -113,7 +113,7 @@ export const OPTIONS = {
   sort: ['custom', 'newest', 'oldest', 'name'],
   width: ['narrow', 'normal', 'wide'],
   galleryStyle: ['justified', 'masonry', 'grid'],
-  photoStyle: ['justified', 'masonry', 'grid', 'stack', 'carousel', 'collage'],
+  photoStyle: ['justified', 'masonry', 'grid', 'stack', 'carousel'],
   density: ['tight', 'normal', 'airy'],
   headingCase: ['normal', 'upper'],
   headingWeight: ['regular', 'bold'],
@@ -324,9 +324,6 @@ function sanitizePhotos(list) {
       duration: Number.isFinite(Number(p.duration)) && p.duration !== null ? Math.round(Number(p.duration)) : null,
       date: typeof p.date === 'string' && !Number.isNaN(Date.parse(p.date)) ? p.date.slice(0, 40) : null,
       caption: str(p.caption, 300),
-      // Collage size in grid cells (6 across); 0 means "from the photo's shape".
-      w: num(p.w, 0, 6, 0),
-      h: num(p.h, 0, 8, 0),
     }));
 }
 

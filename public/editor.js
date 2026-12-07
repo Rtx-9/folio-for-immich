@@ -851,17 +851,6 @@ window.addEventListener('message', (e) => {
     if (state.tab === 'content' && state.expanded.has('header')) renderPanel();
   }
   if (e.data.type === 'select') selectCard(e.data.target);
-  // A collage rearranged in the preview: new order and sizes.
-  if (e.data.type === 'layout' && Array.isArray(e.data.photos)) {
-    const block = state.draft.blocks.find((b) => b.id === e.data.block && b.type === 'photos');
-    if (!block) return;
-    const byId = new Map(block.photos.map((ph) => [ph.id, ph]));
-    const next = e.data.photos.map((ph) => byId.get(ph.id) && Object.assign(byId.get(ph.id), { w: Math.min(6, Math.max(1, ph.w | 0)), h: Math.min(8, Math.max(1, ph.h | 0)) }));
-    if (next.length !== block.photos.length || next.some((ph) => !ph)) return;
-    block.photos = next;
-    changed({ refresh: false });
-    if (state.tab === 'content') renderPanel();
-  }
   // Text typed into the preview. The preview already shows it, so no reload.
   if (e.data.type === 'text' && typeof e.data.value === 'string') {
     const i = e.data.block ? state.draft.blocks.findIndex((b) => b.id === e.data.block) : -1;
@@ -1747,7 +1736,6 @@ const GRID_STYLES = [
   { value: 'grid', label: 'Square', svg: '<rect class="a" x="6" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="23.5" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="41" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="58.5" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="6" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="23.5" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="41" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="58.5" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="6" y="35" width="15.5" height="12.5" rx="1"/><rect class="a" x="23.5" y="35" width="15.5" height="12.5" rx="1"/><rect class="a" x="41" y="35" width="15.5" height="12.5" rx="1"/><rect class="a" x="58.5" y="35" width="15.5" height="12.5" rx="1"/>' },
 ];
 const PHOTO_STYLES = [
-  { value: 'collage', label: 'Collage', svg: '<rect class="a" x="6" y="6" width="44" height="26" rx="1"/><rect class="a" x="52" y="6" width="22" height="8" rx="1"/><rect class="a" x="52" y="16" width="22" height="7" rx="1"/><rect class="a" x="52" y="25" width="22" height="7" rx="1"/><rect class="a" x="6" y="34" width="22" height="12" rx="1"/><rect class="a" x="30" y="34" width="44" height="12" rx="1"/>' },
   ...GRID_STYLES,
   { value: 'stack', label: 'Large', svg: '<rect class="a" x="14" y="5" width="52" height="26" rx="2"/><rect class="b" x="30" y="33" width="20" height="2" rx="1"/><rect class="a" x="14" y="39" width="52" height="13" rx="2"/>' },
   { value: 'carousel', label: 'Carousel', svg: '<rect class="a" x="-6" y="10" width="26" height="26" rx="2"/><rect class="a" x="23" y="10" width="34" height="26" rx="2"/><rect class="a" x="60" y="10" width="26" height="26" rx="2"/><circle class="c" cx="62" cy="44" r="2"/><circle class="b" cx="70" cy="44" r="2"/>' },
@@ -1997,22 +1985,7 @@ function photosEditor(block, bi) {
         ? h('div', { class: 'notice notice-warn', style: { marginTop: '8px' } }, icon('warning'), h('div', {}, h('p', {}, 'These photos couldn’t be shared yet.'), h('button', { class: 'linklike', onclick: () => repairRef(block.id) }, 'Try again')))
         : null,
     ),
-    field('Layout', choices(`${p}.style`, PHOTO_STYLES, { rerender: true }), {
-      hint: block.style === 'collage' ? 'In the preview, drag a photo to move it and drag its blue corner to resize. The others make room. On phones the collage folds into two columns.' : null,
-    }),
-    block.style === 'collage' && block.photos.some((ph) => ph.w)
-      ? h(
-          'button',
-          {
-            class: 'linklike',
-            onclick: () => {
-              block.photos.forEach((ph) => Object.assign(ph, { w: 0, h: 0 }));
-              changed({ rerender: true });
-            },
-          },
-          'Reset sizes',
-        )
-      : null,
+    field('Layout', choices(`${p}.style`, PHOTO_STYLES, { rerender: true })),
     showRow ? field('Photo height', range(`${p}.rowHeight`, 140, 560, 10, (v) => `${v}px`)) : null,
     showCols ? field('Columns', seg(`${p}.columns`, [2, 3, 4, 5].map((n) => ({ value: n, label: String(n) })))) : null,
     block.style !== 'stack' ? field('Spacing', seg(`${p}.density`, [{ value: 'tight', label: 'Tight' }, { value: 'normal', label: 'Normal' }, { value: 'airy', label: 'Airy' }])) : null,

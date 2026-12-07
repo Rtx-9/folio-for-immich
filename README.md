@@ -23,8 +23,6 @@ clients, guests or family.
 - **Drag to resize, right in the preview:** pull the header taller or shorter, resize the
   logo, and drag the cover photo to choose which part shows. Click ✎ on any block in the
   preview to jump to its settings, or click a title, heading or text and type.
-- **Collage:** a Photos block layout where you drag photos to move them and drag a corner
-  to resize. The others make room. On phones it folds into two columns.
 - **7 ready-made templates:** Wedding, Portfolio, Event recap, Travel journal, Client
   delivery, Photo story and Blank.
 - **21 themes** and **36 fonts** (sans, serif, display, handwriting and mono), or your

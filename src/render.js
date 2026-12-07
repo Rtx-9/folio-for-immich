@@ -327,7 +327,7 @@ function albumsBlock(block, ctx) {
 
 function photosBlock(block, ctx) {
   if (!block.photos.length) return ctx.preview ? `${heading(block.heading)}${placeholder('Photos', 'Pick photos for this block in the editor.')}` : '';
-  const data = block.photos.map((p) => ({ id: p.id, video: p.video, ratio: p.ratio, duration: p.duration, date: p.date, caption: p.caption, w: p.w, h: p.h }));
+  const data = block.photos.map((p) => ({ id: p.id, video: p.video, ratio: p.ratio, duration: p.duration, date: p.date, caption: p.caption }));
   const name = block.heading || ctx.cfg.title;
   const head =
     block.heading || block.text

@@ -221,8 +221,8 @@ check('delete your theme', !(await api('/themes')).data.themes.some((t) => t.id 
 
 // --- language, section menu, back to top, photo protection, link preview
 check('unknown page language falls back to English', sanitizeDraft({ lang: 'xx' }).lang === 'en');
-const collagePhoto = sanitizeDraft({ version: 2, blocks: [{ type: 'photos', style: 'collage', photos: [{ id: '11111111-1111-4111-8111-111111111111', w: 9, h: 2 }] }] }).blocks[0];
-check('collage keeps photo sizes, within the grid', collagePhoto.style === 'collage' && collagePhoto.photos[0].w === 6 && collagePhoto.photos[0].h === 2, JSON.stringify(collagePhoto));
+const oldCollage = sanitizeDraft({ version: 2, blocks: [{ type: 'photos', style: 'collage', photos: [{ id: '11111111-1111-4111-8111-111111111111', w: 3, h: 2 }] }] }).blocks[0];
+check('old collage blocks fall back to the default layout', oldCollage.style !== 'collage' && !('w' in oldCollage.photos[0]), JSON.stringify(oldCollage));
 const visitor = (await stored(page.id)).draft;
 const headed = visitor.blocks.filter((b) => ['albums', 'photos'].includes(b.type) && (b.albums?.length || b.photos?.length));
 headed.forEach((b, i) => (b.heading = `Section ${i + 1}`));
