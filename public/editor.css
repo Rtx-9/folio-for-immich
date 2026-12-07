@@ -1546,7 +1546,6 @@ img {
 .brand-icon {
   display: block;
   flex: none;
-  border-radius: 22%;
 }
 .preview-tip {
   display: flex;

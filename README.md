@@ -1,6 +1,6 @@
 NOTICE: This sloptastic project takes direct ideas from wispdevons (or dev idk what ur github is as it doesnt work) "ImmichPager" project (this too idk where to find a link to so ye) thanks dev for the idea and thanks claude for stealing it
 
-<p align="center"><img src="public/icon.svg" width="96" alt="Folio icon"></p>
+<p align="center"><img src="public/icon.png" width="96" alt="Folio icon"></p>
 
 # Folio for Immich
 

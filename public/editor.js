@@ -247,7 +247,7 @@ document.addEventListener('mousedown', (e) => {
 });
 
 const loadingScreen = () => h('div', { class: 'center-screen' }, h('div', { class: 'spinner' }));
-const brandMark = (size = 32) => h('img', { class: 'brand-icon', src: '/_folio/static/icon.svg', alt: '', width: size, height: size });
+const brandMark = (size = 40) => h('img', { class: 'brand-icon', src: '/_folio/static/icon.png', alt: '', width: size, height: size });
 
 function brand() {
   return h('a', { class: 'brand', href: '/folio', onclick: (e) => (e.preventDefault(), navigate('/folio')) }, brandMark(), h('span', {}, 'Folio'));
