@@ -762,6 +762,78 @@ p {
 .g-grid .g-item {
   aspect-ratio: 1;
 }
+.g-collage {
+  display: grid;
+  grid-template-columns: repeat(var(--g-cols, 6), minmax(0, 1fr));
+  grid-auto-rows: var(--g-unit, 160px);
+  grid-auto-flow: row dense;
+  gap: var(--g-gap);
+}
+.g-collage .g-item {
+  width: 100%;
+  height: 100%;
+}
+/* Editing a collage in the preview */
+.is-editing .g-collage .g-item {
+  cursor: grab;
+  touch-action: none;
+}
+.is-editing .g-collage .g-item.is-moving {
+  z-index: 2;
+  cursor: grabbing;
+  opacity: 0.6;
+  box-shadow: 0 0 0 2px #4f7cff, 0 12px 30px rgb(0 0 0 / 0.3);
+}
+.is-editing .g-collage .g-item.is-resizing {
+  z-index: 2;
+  box-shadow: 0 0 0 2px #4f7cff;
+}
+.g-item.is-resizing::after {
+  content: attr(data-w) ' × ' attr(data-h);
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: #4f7cff;
+  color: #fff;
+  font: 600 12px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.g-resize {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 3;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #4f7cff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+/* Corner mark, and a bigger area to grab than what's drawn */
+.g-resize::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-right: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+}
+.g-resize::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
+.g-collage .g-item:hover .g-resize,
+.g-collage .g-item.is-resizing .g-resize {
+  opacity: 1;
+}
+.g-collage.is-narrow .g-resize {
+  display: none;
+}
 .g-skeleton {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -1270,6 +1342,19 @@ main#content {
 .is-editing .is-selected {
   outline-color: color-mix(in srgb, #4f7cff 70%, transparent);
 }
+/* Text you can type into right in the preview */
+.is-editing [data-inline] {
+  border-radius: 4px;
+  cursor: text;
+  transition: box-shadow 0.15s;
+}
+.is-editing [data-inline]:hover {
+  box-shadow: 0 0 0 2px color-mix(in srgb, #4f7cff 45%, transparent);
+}
+.is-editing [data-inline]:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px #4f7cff;
+}
 .edit-chip {
   position: absolute;
   top: 10px;
@@ -1685,4 +1770,65 @@ main#content {
   -webkit-user-drag: none;
   -webkit-touch-callout: none;
   user-select: none;
+}
+
+/* ---- countdown and date --------------------------------------------------------- */
+.countdown.align-center,
+.datecard.align-center {
+  text-align: center;
+}
+.cd-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(16px, 5vw, 48px);
+}
+.align-center .cd-units {
+  justify-content: center;
+}
+.cd-unit {
+  display: grid;
+  gap: 6px;
+  min-width: 2ch;
+  overflow: hidden;
+}
+.cd-unit b {
+  display: block;
+  color: var(--h-color);
+  font: var(--h-weight) clamp(2.75rem, 9vw, 5.5rem)/1 var(--font-h);
+  font-variant-numeric: tabular-nums;
+}
+.cd-unit b.tick {
+  animation: cd-roll 0.3s ease-out;
+}
+@keyframes cd-roll {
+  from {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+}
+.cd-unit span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.cd-when {
+  margin: 1.4em 0 0;
+  font-weight: 500;
+}
+.cd-text,
+.datecard .cd-text {
+  margin: 0.4em 0 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.cd-done {
+  margin: 0;
+  color: var(--h-color);
+  font: var(--h-weight) clamp(1.8rem, 5vw, 3rem)/1.15 var(--font-h);
+  text-wrap: balance;
+}
+.dc-date {
+  margin: 0;
+  color: var(--h-color);
+  font: var(--h-weight) clamp(1.9rem, 5.5vw, 3.6rem)/1.15 var(--font-h);
+  text-wrap: balance;
 }

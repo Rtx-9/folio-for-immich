@@ -11,8 +11,9 @@ clients, guests or family.
 - **Lives inside Immich.** A **Folio** item appears in Immich's sidebar, and you're
   signed in with your Immich account. No second login, no extra users. The editor uses
   Immich's own colours, side bar and light/dark setting, so it feels like part of Immich.
-- **Build pages from blocks:** Albums, Photos, Latest photos, Text, Quote, Divider and
-  Button. Add, reorder (drag and drop), duplicate and delete them freely.
+- **Build pages from blocks:** Albums, Photos, Latest photos, Text, Quote, Divider,
+  Button and Countdown (days to the big day, or just the date). Add, reorder (drag and
+  drop), duplicate and delete them freely.
 - **Latest photos** shows the newest photos of an album and keeps itself up to date:
   add photos to the album in Immich and they appear on the page within a minute.
 - **Pick individual photos**, not just albums. Browse your whole library month by month,
@@ -20,7 +21,9 @@ clients, guests or family.
   in one click. Add captions.
 - **Drag to resize, right in the preview:** pull the header taller or shorter, resize the
   logo, and drag the cover photo to choose which part shows. Click ✎ on any block in the
-  preview to jump to its settings.
+  preview to jump to its settings, or click a title, heading or text and type.
+- **Collage:** a Photos block layout where you drag photos to move them and drag a corner
+  to resize. The others make room. On phones it folds into two columns.
 - **7 ready-made templates:** Wedding, Portfolio, Event recap, Travel journal, Client
   delivery, Photo story and Blank.
 - **21 themes** and **36 fonts** (sans, serif, display, handwriting and mono), or your
@@ -49,11 +52,13 @@ clients, guests or family.
   save (no right-click, drag or long-press menu).
 - **Watermarks** burned into the photos: your text or logo, in a corner, the center or
   all over. Visitors can't get an unmarked copy.
-- **Notifications** on your phone when someone opens a page or downloads, via
-  [ntfy](https://ntfy.sh), a Discord webhook or a Telegram bot.
+- **Notifications** when someone opens a page or downloads: in Immich's own notification
+  bell (needs an Immich admin account), or on your phone via [ntfy](https://ntfy.sh), a
+  Discord webhook or a Telegram bot.
 - **Password protection, expiry dates, download on/off, hide from search engines.**
   These take effect immediately, even on a page that is already live.
-- **Draft → Publish** with a live desktop/tablet/phone preview. Custom page address
+- **Draft → Publish** with a live desktop/tablet/phone preview. **Version history** keeps
+  the last 20 published versions; bring any of them back as your draft. Custom page address
   (`/p/your-name`), link previews for WhatsApp/iMessage with your own description and
   image, and a view counter. When the page has a logo, browser tabs show it as the icon.
 

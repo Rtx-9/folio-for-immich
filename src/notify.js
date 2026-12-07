@@ -1,5 +1,7 @@
 // Tells the page owner when someone opens their page or downloads from it.
-// Works with ntfy (https://ntfy.sh/topic or self-hosted), Discord webhooks and Telegram bots.
+// Works with ntfy (https://ntfy.sh/topic or self-hosted), Discord webhooks and Telegram bots,
+// and Immich's own notification bell.
+import * as immich from './immich.js';
 import { settings } from './store.js';
 
 // One "opened" per visitor per page in this window, so reloads and browsing albums stay quiet.
@@ -22,11 +24,15 @@ export function cleanSettings(input = {}) {
   return { url, opens: input.opens !== false, downloads: input.downloads !== false };
 }
 
+// What the editor may see: never the bell's API key.
+export const publicSettings = ({ bell, ...s }) => ({ opens: true, downloads: true, ...s, bell: Boolean(bell) });
+
+
 // Fire and forget: never slows down or breaks the visitor's request.
 // `what` groups repeats: the same visitor downloading many single photos sends one message.
 export function notify(page, req, kind, message, what = '') {
   const s = settings.get(page.ownerId);
-  if (!s.url || !(kind === 'open' ? s.opens : s.downloads)) return;
+  if (!(s.url || s.bell) || (kind === 'open' ? s.opens : s.downloads) === false) return;
   if (req.method === 'HEAD' || BOTS.test(req.headers['user-agent'] || '')) return;
   // The visitor's address is only used as a key in memory here; it is never sent or stored.
   const key = `${page.id}:${kind}:${what}:${req.socket.remoteAddress}`;
@@ -34,8 +40,18 @@ export function notify(page, req, kind, message, what = '') {
   if (recent.get(key) > now - QUIET_MS) return;
   recent.set(key, now);
   if (recent.size > 5000) for (const [k, t] of recent) if (t < now - QUIET_MS) recent.delete(k);
-  send(s.url, page.draft.title || 'Folio', message).catch(() => {});
+  const title = page.draft.title || 'Folio';
+  if (s.url) send(s.url, title, message).catch(() => {});
+  if (s.bell) sendBell(s.bell, page.ownerId, title, message).catch(() => {});
 }
+
+// Immich's bell: needs an API key with notification.create from an admin (the endpoint is admin-only).
+export const sendBell = (bell, userId, title, message) =>
+  immich.api('POST', '/admin/notifications', {
+    auth: { headers: { 'x-api-key': bell.key } },
+    body: { userId, title, description: message, level: 'info', type: 'Custom' },
+  });
+
 
 export async function send(url, title, message) {
   const u = new URL(url);

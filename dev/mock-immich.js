@@ -26,6 +26,8 @@ const rng = (seed) => () => {
 };
 
 const me = { id: uuid('user-wisp'), name: 'Wisp', email: 'wisp@example.com', isAdmin: true };
+const apiKeys = new Map();
+const notifications = [];
 const friend = { id: uuid('user-friend'), name: 'Floh', email: 'floh@example.com' };
 
 const PICSUM = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 25, 27, 28, 29, 36, 37, 39, 40, 42, 43, 47, 48, 49, 50, 54, 56, 57, 58, 59, 60, 61, 62, 64, 65, 68, 69, 70, 71, 74, 75, 76, 77, 78, 79, 82, 83, 84, 85, 88, 91, 92, 96, 98, 99, 100, 101, 102, 103, 104, 106, 107, 108, 110, 111, 112, 113, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 133, 134, 135, 136, 137, 139, 140, 141, 142, 143, 144, 145, 146, 147, 149, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185];
@@ -190,6 +192,20 @@ http
         captured.push({ path: p, body: await readBody(req) });
         return json(res, 200, {});
       }
+      // Immich's notification bell, and the API key Folio makes for it.
+      if (p === '/api/api-keys' && req.method === 'POST') {
+        if (!authed(req)) return json(res, 401, { message: 'Authentication required' });
+        const body = await readBody(req);
+        apiKeys.set('mock-key-' + apiKeys.size, body.permissions);
+        return json(res, 201, { id: uuid('key-' + apiKeys.size), name: body.name, permissions: body.permissions, secret: 'mock-key-' + (apiKeys.size - 1) });
+      }
+      if (p.startsWith('/api/api-keys/') && req.method === 'DELETE') return json(res, 200, {});
+      if (p === '/api/admin/notifications' && req.method === 'POST') {
+        if (!apiKeys.get(req.headers['x-api-key'])?.includes('notification.create')) return json(res, 403, { message: 'Missing required permission: notification.create' });
+        notifications.push(await readBody(req));
+        return json(res, 201, {});
+      }
+      if (p === '/api/notifications' && req.method === 'GET') return json(res, 200, notifications);
       if (p === '/api/users/me') return authed(req) ? json(res, 200, me) : json(res, 401, { message: 'Authentication required' });
 
       if (p === '/api/albums' && req.method === 'GET') {

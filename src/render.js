@@ -327,7 +327,7 @@ function albumsBlock(block, ctx) {
 
 function photosBlock(block, ctx) {
   if (!block.photos.length) return ctx.preview ? `${heading(block.heading)}${placeholder('Photos', 'Pick photos for this block in the editor.')}` : '';
-  const data = block.photos.map((p) => ({ id: p.id, video: p.video, ratio: p.ratio, duration: p.duration, date: p.date, caption: p.caption }));
+  const data = block.photos.map((p) => ({ id: p.id, video: p.video, ratio: p.ratio, duration: p.duration, date: p.date, caption: p.caption, w: p.w, h: p.h }));
   const name = block.heading || ctx.cfg.title;
   const head =
     block.heading || block.text
@@ -382,7 +382,45 @@ function buttonBlock(block, ctx) {
   return `<div class="button-block align-${block.align}"><a class="btn btn-${block.style === 'outline' ? 'ghost' : 'accent'} btn-lg" href="${esc(block.url)}" rel="noopener">${esc(block.label || T.open)}</a></div>`;
 }
 
-const RENDERERS = { albums: albumsBlock, photos: photosBlock, latest: latestBlock, text: textBlock, quote: quoteBlock, divider: dividerBlock, button: buttonBlock };
+// A count in the page's language: "1 day", "3 days".
+const unitWord = (n, unit) => T[unit][new Intl.PluralRules(LOCALES[lang]).select(n) === 'one' ? 0 : 1];
+const UNITS = { day: 86400, hour: 3600, minute: 60, second: 1 };
+
+function countdownBlock(block, ctx) {
+  if (!block.at) return ctx.preview ? `${heading(block.heading)}${placeholder('Countdown', 'Pick a date and time in the editor.')}` : '';
+  const at = new Date(block.at);
+  const zone = { timeZone: block.tz, locale: LOCALES[lang] };
+  const dateText = new Intl.DateTimeFormat(zone.locale, { timeZone: zone.timeZone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(at);
+  const timeText = block.showTime ? new Intl.DateTimeFormat(zone.locale, { timeZone: zone.timeZone, hour: 'numeric', minute: '2-digit' }).format(at) : '';
+  const text = block.text ? `<p class="cd-text">${esc(block.text)}</p>` : '';
+  const when = `<time datetime="${esc(block.at)}">${esc(dateText)}${timeText ? ` · ${esc(timeText)}` : ''}</time>`;
+
+  if (block.style === 'date') {
+    return `<div class="datecard align-${block.align}">${heading(block.heading)}<p class="dc-date">${when}</p>${text}</div>`;
+  }
+  const left = Math.max(0, Math.floor((at - Date.now()) / 1000));
+  const done = block.done ? `<p class="cd-done">${esc(block.done)}</p>` : '';
+  if (!left) {
+    if (done) return `<div class="countdown align-${block.align}">${heading(block.heading)}${done}</div>`;
+    return ctx.preview ? `${heading(block.heading)}${placeholder('Countdown', 'This date has passed, so visitors don’t see this block. Add a text for afterwards to keep it.')}` : '';
+  }
+  const units = ['day', 'hour', 'minute', ...(block.seconds ? ['second'] : [])];
+  let rest = left;
+  const cells = units.map((u) => {
+    const n = Math.floor(rest / UNITS[u]);
+    rest -= n * UNITS[u];
+    return `<div class="cd-unit"><b data-unit="${u}">${n}</b><span>${esc(unitWord(n, u))}</span></div>`;
+  });
+  return `<div class="countdown align-${block.align}" data-at="${esc(block.at)}">
+      ${heading(block.heading)}
+      <div class="cd-units" role="timer">${cells.join('')}</div>
+      <p class="cd-when">${when}</p>
+      ${text}
+      ${done ? `<template class="cd-after">${done}</template>` : ''}
+    </div>`;
+}
+
+const RENDERERS = { albums: albumsBlock, photos: photosBlock, latest: latestBlock, text: textBlock, quote: quoteBlock, divider: dividerBlock, button: buttonBlock, countdown: countdownBlock };
 
 function blocksHtml(cfg, ctx) {
   const out = cfg.blocks

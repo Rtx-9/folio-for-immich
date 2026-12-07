@@ -113,11 +113,12 @@ export const OPTIONS = {
   sort: ['custom', 'newest', 'oldest', 'name'],
   width: ['narrow', 'normal', 'wide'],
   galleryStyle: ['justified', 'masonry', 'grid'],
-  photoStyle: ['justified', 'masonry', 'grid', 'stack', 'carousel'],
+  photoStyle: ['justified', 'masonry', 'grid', 'stack', 'carousel', 'collage'],
   density: ['tight', 'normal', 'airy'],
   headingCase: ['normal', 'upper'],
   headingWeight: ['regular', 'bold'],
-  blockTypes: ['albums', 'photos', 'latest', 'text', 'quote', 'divider', 'button'],
+  blockTypes: ['albums', 'photos', 'latest', 'text', 'quote', 'divider', 'button', 'countdown'],
+  countdownStyle: ['countdown', 'date'],
   textSize: ['normal', 'large'],
   dividerStyle: ['line', 'ornament', 'space'],
   dividerSize: ['s', 'm', 'l'],
@@ -144,6 +145,7 @@ export function newBlock(type, extra = {}) {
     quote: { text: '', author: '', align: 'center' },
     divider: { style: 'line', size: 'm' },
     button: { label: 'Get in touch', url: '', style: 'accent', align: 'center' },
+    countdown: { heading: '', at: '', tz: 'UTC', style: 'countdown', text: '', done: '', seconds: false, showTime: true, align: 'center' },
   };
   return { ...base, ...defaults[type], ...extra };
 }
@@ -271,6 +273,15 @@ const pick = (v, list, fallback) => (list.includes(v) ? v : fallback);
 const num = (v, min, max, fallback) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : fallback);
 const flag = (v, fallback) => (typeof v === 'boolean' ? v : fallback);
 const hex = (v, fallback) => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
+const validZone = (tz) => {
+  if (typeof tz !== 'string' || tz.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
 const image = (v) => (typeof v === 'string' && IMAGE_ID.test(v) ? v : null);
 
 export function safeUrl(v) {
@@ -313,6 +324,9 @@ function sanitizePhotos(list) {
       duration: Number.isFinite(Number(p.duration)) && p.duration !== null ? Math.round(Number(p.duration)) : null,
       date: typeof p.date === 'string' && !Number.isNaN(Date.parse(p.date)) ? p.date.slice(0, 40) : null,
       caption: str(p.caption, 300),
+      // Collage size in grid cells (6 across); 0 means "from the photo's shape".
+      w: num(p.w, 0, 6, 0),
+      h: num(p.h, 0, 8, 0),
     }));
 }
 
@@ -364,6 +378,20 @@ export function sanitizeBlock(b) {
       return { ...out, style: pick(b.style, OPTIONS.dividerStyle, 'line'), size: pick(b.size, OPTIONS.dividerSize, 'm') };
     case 'button':
       return { ...out, label: str(b.label, 80), url: safeUrl(b.url), style: pick(b.style, OPTIONS.buttonStyle, 'accent'), align: pick(b.align, OPTIONS.align, 'center') };
+    case 'countdown':
+      return {
+        ...out,
+        heading: str(b.heading, 160),
+        // The moment itself, plus the time zone it was picked in (shown as the event's local time).
+        at: typeof b.at === 'string' && b.at.length < 40 && !Number.isNaN(Date.parse(b.at)) ? new Date(b.at).toISOString() : '',
+        tz: validZone(b.tz) ? b.tz : 'UTC',
+        style: pick(b.style, OPTIONS.countdownStyle, 'countdown'),
+        text: str(b.text, 300),
+        done: str(b.done, 300),
+        seconds: flag(b.seconds, false),
+        showTime: flag(b.showTime, true),
+        align: pick(b.align, OPTIONS.align, 'center'),
+      };
   }
   return null;
 }

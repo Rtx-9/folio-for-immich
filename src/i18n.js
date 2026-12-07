@@ -7,6 +7,10 @@ export const LOCALES = { en: 'en-GB', fi: 'fi', sv: 'sv', de: 'de', fr: 'fr', es
 
 const STRINGS = {
   en: {
+    day: ['day', 'days'],
+    hour: ['hour', 'hours'],
+    minute: ['minute', 'minutes'],
+    second: ['second', 'seconds'],
     photo: ['photo', 'photos'],
     album: ['album', 'albums'],
     file: ['file', 'files'],
@@ -52,6 +56,10 @@ const STRINGS = {
     part: 'Part',
   },
   fi: {
+    day: ['päivä', 'päivää'],
+    hour: ['tunti', 'tuntia'],
+    minute: ['minuutti', 'minuuttia'],
+    second: ['sekunti', 'sekuntia'],
     photo: ['kuva', 'kuvaa'],
     album: ['albumi', 'albumia'],
     file: ['tiedosto', 'tiedostoa'],
@@ -97,6 +105,10 @@ const STRINGS = {
     part: 'Osa',
   },
   sv: {
+    day: ['dag', 'dagar'],
+    hour: ['timme', 'timmar'],
+    minute: ['minut', 'minuter'],
+    second: ['sekund', 'sekunder'],
     photo: ['foto', 'foton'],
     album: ['album', 'album'],
     file: ['fil', 'filer'],
@@ -142,6 +154,10 @@ const STRINGS = {
     part: 'Del',
   },
   de: {
+    day: ['Tag', 'Tage'],
+    hour: ['Stunde', 'Stunden'],
+    minute: ['Minute', 'Minuten'],
+    second: ['Sekunde', 'Sekunden'],
     photo: ['Foto', 'Fotos'],
     album: ['Album', 'Alben'],
     file: ['Datei', 'Dateien'],
@@ -187,6 +203,10 @@ const STRINGS = {
     part: 'Teil',
   },
   fr: {
+    day: ['jour', 'jours'],
+    hour: ['heure', 'heures'],
+    minute: ['minute', 'minutes'],
+    second: ['seconde', 'secondes'],
     photo: ['photo', 'photos'],
     album: ['album', 'albums'],
     file: ['fichier', 'fichiers'],
@@ -232,6 +252,10 @@ const STRINGS = {
     part: 'Partie',
   },
   es: {
+    day: ['día', 'días'],
+    hour: ['hora', 'horas'],
+    minute: ['minuto', 'minutos'],
+    second: ['segundo', 'segundos'],
     photo: ['foto', 'fotos'],
     album: ['álbum', 'álbumes'],
     file: ['archivo', 'archivos'],

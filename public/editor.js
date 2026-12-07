@@ -50,6 +50,8 @@ const PATHS = {
   button: 'M4 7h16a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v6h16V9H4zm3 2h10v2H7v-2z',
   info: 'M11 7h2v2h-2V7zm0 4h2v6h-2v-6zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z',
   eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67V7z',
+  history: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
   undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62A7.95 7.95 0 0 1 20.36 16l2.37-.78A10.5 10.5 0 0 0 12.5 8z',
   hide: 'M12 7a5 5 0 0 1 5 5c0 .65-.13 1.26-.36 1.83l2.92 2.92A11.8 11.8 0 0 0 23 12c-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16A4.85 4.85 0 0 1 12 7zM2 4.27l2.28 2.28.46.46A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27z',
   play: 'M8 5v14l11-7z',
@@ -817,6 +819,28 @@ window.addEventListener('message', (e) => {
     if (state.tab === 'content' && state.expanded.has('header')) renderPanel();
   }
   if (e.data.type === 'select') selectCard(e.data.target);
+  // A collage rearranged in the preview: new order and sizes.
+  if (e.data.type === 'layout' && Array.isArray(e.data.photos)) {
+    const block = state.draft.blocks.find((b) => b.id === e.data.block && b.type === 'photos');
+    if (!block) return;
+    const byId = new Map(block.photos.map((ph) => [ph.id, ph]));
+    const next = e.data.photos.map((ph) => byId.get(ph.id) && Object.assign(byId.get(ph.id), { w: Math.min(6, Math.max(1, ph.w | 0)), h: Math.min(8, Math.max(1, ph.h | 0)) }));
+    if (next.length !== block.photos.length || next.some((ph) => !ph)) return;
+    block.photos = next;
+    changed({ refresh: false });
+    if (state.tab === 'content') renderPanel();
+  }
+  // Text typed into the preview. The preview already shows it, so no reload.
+  if (e.data.type === 'text' && typeof e.data.value === 'string') {
+    const i = e.data.block ? state.draft.blocks.findIndex((b) => b.id === e.data.block) : -1;
+    if (e.data.block && i < 0) return;
+    const path = i >= 0 ? `blocks.${i}.${e.data.field}` : e.data.field;
+    if (!['title', 'subtitle', 'footer.text'].includes(path) && !/^blocks\.\d+\.(heading|body|text|author)$/.test(path)) return;
+    if (get(path) === e.data.value) return;
+    setPath(path, e.data.value);
+    changed({ refresh: false });
+    if (state.tab === 'content' && !refs.body.contains(document.activeElement)) renderPanel();
+  }
 });
 
 function selectCard(target) {
@@ -851,6 +875,7 @@ function openMoreMenu(wrap) {
     p.live && { label: 'Open live page', icon: 'external', run: () => window.open(pageUrl(p.slug), '_blank', 'noopener') },
     { label: 'Open preview in new tab', icon: 'eye', run: () => window.open(`/_folio/preview/${p.id}`, '_blank', 'noopener') },
     p.live && p.hasChanges && { label: 'Discard unpublished changes', icon: 'undo', run: discardChanges },
+    p.live && { label: 'Version history', icon: 'history', run: historyDialog },
     p.live && { label: 'Unpublish', icon: 'hide', run: unpublish },
     '-',
     { label: 'Delete page', icon: 'trash', danger: true, run: deletePageFlow },
@@ -973,6 +998,44 @@ async function discardChanges() {
   renderPanel();
   refreshPreview();
   toast('Changes discarded');
+}
+
+// Every published version, newest first. Bringing one back only changes the draft:
+// look at it in the preview, then publish, or discard to return to what's live.
+async function historyDialog() {
+  const list = h('div', { class: 'history' }, h('div', { class: 'loading' }, h('div', { class: 'spinner' })));
+  const m = modal({ title: 'Version history', body: list });
+  let versions;
+  try {
+    ({ versions } = await api(`/pages/${state.page.id}/history`));
+  } catch (err) {
+    list.replaceChildren(h('p', { class: 'hint hint-error' }, err.message));
+    return;
+  }
+  const when = (iso) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const restore = async (v) => {
+    if (state.page.hasChanges && !(await confirmDialog({ title: 'Replace your draft?', text: 'Your unpublished changes will be replaced with this version.', confirm: 'Bring it back' }))) return;
+    m.close();
+    state.draft = structuredClone(v.config);
+    changed({ rerender: true });
+    toast('Version brought back as your draft. Publish to make it live.');
+  };
+  list.replaceChildren(
+    ...(versions.length > 1 ? [] : [h('p', { class: 'muted' }, 'Older versions appear here each time you publish changes.')]),
+    ...versions.map((v) =>
+      h(
+        'div',
+        { class: 'history-row' },
+        h(
+          'div',
+          { class: 'history-text' },
+          h('b', {}, v.live ? 'Live now' : when(v.at)),
+          h('small', {}, [v.live ? `Published ${ago(v.at)}` : ago(v.at), v.config.title, plural(v.config.blocks.length, 'block')].join(' • ')),
+        ),
+        h('button', { class: 'btn btn-outline btn-sm', onclick: () => restore(v) }, v.live ? 'Use as draft' : 'Bring back'),
+      ),
+    ),
+  );
 }
 
 async function unpublish() {
@@ -1362,6 +1425,7 @@ const BLOCKS = {
   quote: { label: 'Quote', icon: 'quote', desc: 'A big quote with an author' },
   divider: { label: 'Divider', icon: 'divider', desc: 'A line, an ornament, or empty space' },
   button: { label: 'Button', icon: 'button', desc: 'A link to anywhere' },
+  countdown: { label: 'Countdown or date', icon: 'clock', desc: 'Days, hours and minutes to the big day, or just the date' },
 };
 
 function blankBlock(type) {
@@ -1374,6 +1438,7 @@ function blankBlock(type) {
     quote: { ...base, text: '', author: '', align: 'center' },
     divider: { ...base, style: 'line', size: 'm' },
     button: { ...base, label: 'Get in touch', url: '', style: 'accent', align: 'center' },
+    countdown: { ...base, heading: '', at: '', tz: 'UTC', style: 'countdown', text: '', done: '', seconds: false, showTime: true, align: 'center' },
   }[type];
 }
 
@@ -1394,6 +1459,8 @@ function blockSummary(b) {
       return { line: 'Line', ornament: 'Ornament', space: 'Empty space' }[b.style];
     case 'button':
       return b.url ? b.label : `${b.label} · no link yet`;
+    case 'countdown':
+      return b.at ? new Date(b.at).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'No date yet';
   }
   return '';
 }
@@ -1648,12 +1715,45 @@ const GRID_STYLES = [
   { value: 'grid', label: 'Square', svg: '<rect class="a" x="6" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="23.5" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="41" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="58.5" y="6" width="15.5" height="12.5" rx="1"/><rect class="a" x="6" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="23.5" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="41" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="58.5" y="20.5" width="15.5" height="12.5" rx="1"/><rect class="a" x="6" y="35" width="15.5" height="12.5" rx="1"/><rect class="a" x="23.5" y="35" width="15.5" height="12.5" rx="1"/><rect class="a" x="41" y="35" width="15.5" height="12.5" rx="1"/><rect class="a" x="58.5" y="35" width="15.5" height="12.5" rx="1"/>' },
 ];
 const PHOTO_STYLES = [
+  { value: 'collage', label: 'Collage', svg: '<rect class="a" x="6" y="6" width="44" height="26" rx="1"/><rect class="a" x="52" y="6" width="22" height="8" rx="1"/><rect class="a" x="52" y="16" width="22" height="7" rx="1"/><rect class="a" x="52" y="25" width="22" height="7" rx="1"/><rect class="a" x="6" y="34" width="22" height="12" rx="1"/><rect class="a" x="30" y="34" width="44" height="12" rx="1"/>' },
   ...GRID_STYLES,
   { value: 'stack', label: 'Large', svg: '<rect class="a" x="14" y="5" width="52" height="26" rx="2"/><rect class="b" x="30" y="33" width="20" height="2" rx="1"/><rect class="a" x="14" y="39" width="52" height="13" rx="2"/>' },
   { value: 'carousel', label: 'Carousel', svg: '<rect class="a" x="-6" y="10" width="26" height="26" rx="2"/><rect class="a" x="23" y="10" width="34" height="26" rx="2"/><rect class="a" x="60" y="10" width="26" height="26" rx="2"/><circle class="c" cx="62" cy="44" r="2"/><circle class="b" cx="70" cy="44" r="2"/>' },
 ];
 
-const BLOCK_EDITORS = { albums: albumsEditor, photos: photosEditor, latest: latestEditor, text: textEditor, quote: quoteEditor, divider: dividerEditor, button: buttonEditor };
+const BLOCK_EDITORS = { albums: albumsEditor, photos: photosEditor, latest: latestEditor, text: textEditor, quote: quoteEditor, divider: dividerEditor, button: buttonEditor, countdown: countdownEditor };
+
+// The date is picked in this computer's time zone, and shown to visitors in that same zone.
+function countdownEditor(block, bi) {
+  const p = `blocks.${bi}`;
+  const local = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  const when = h('input', { class: 'input', type: 'datetime-local', value: local(block.at), 'aria-label': 'Date and time' });
+  when.addEventListener('change', () => {
+    block.at = when.value ? new Date(when.value).toISOString() : '';
+    block.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    changed({ rerender: true });
+  });
+  const isCountdown = block.style === 'countdown';
+  return [
+    field('Show', seg(`${p}.style`, [{ value: 'countdown', label: 'Countdown' }, { value: 'date', label: 'Just the date' }], { rerender: true })),
+    field('Date and time', when, { hint: block.at && block.tz !== Intl.DateTimeFormat().resolvedOptions().timeZone ? `Shown in ${block.tz} time.` : null }),
+    field('Heading', textInput(`${p}.heading`, { placeholder: 'Optional, e.g. Save the date', maxlength: 160, label: 'Heading' })),
+    field('Text', textInput(`${p}.text`, { placeholder: isCountdown ? 'e.g. until we say yes' : 'e.g. Villa Aurora, Helsinki', maxlength: 300, label: 'Text' })),
+    isCountdown
+      ? field('Afterwards', textInput(`${p}.done`, { placeholder: 'e.g. We’re married!', maxlength: 300, label: 'Afterwards' }), { hint: 'Shown once the time has come. Leave empty to hide the block then.' })
+      : null,
+    h(
+      'div',
+      { class: 'row2' },
+      field('Alignment', seg(`${p}.align`, [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }])),
+      isCountdown ? h('div', { style: { alignSelf: 'end' } }, toggle(`${p}.seconds`, 'Seconds')) : h('div', { style: { alignSelf: 'end' } }, toggle(`${p}.showTime`, 'Show the time')),
+    ),
+  ];
+}
 
 function albumsEditor(block, bi) {
   const p = `blocks.${bi}`;
@@ -1865,7 +1965,22 @@ function photosEditor(block, bi) {
         ? h('div', { class: 'notice notice-warn', style: { marginTop: '8px' } }, icon('warning'), h('div', {}, h('p', {}, 'These photos couldn’t be shared yet.'), h('button', { class: 'linklike', onclick: () => repairRef(block.id) }, 'Try again')))
         : null,
     ),
-    field('Layout', choices(`${p}.style`, PHOTO_STYLES, { rerender: true })),
+    field('Layout', choices(`${p}.style`, PHOTO_STYLES, { rerender: true }), {
+      hint: block.style === 'collage' ? 'In the preview, drag a photo to move it and drag its blue corner to resize. The others make room. On phones the collage folds into two columns.' : null,
+    }),
+    block.style === 'collage' && block.photos.some((ph) => ph.w)
+      ? h(
+          'button',
+          {
+            class: 'linklike',
+            onclick: () => {
+              block.photos.forEach((ph) => Object.assign(ph, { w: 0, h: 0 }));
+              changed({ rerender: true });
+            },
+          },
+          'Reset sizes',
+        )
+      : null,
     showRow ? field('Photo height', range(`${p}.rowHeight`, 140, 560, 10, (v) => `${v}px`)) : null,
     showCols ? field('Columns', seg(`${p}.columns`, [2, 3, 4, 5].map((n) => ({ value: n, label: String(n) })))) : null,
     block.style !== 'stack' ? field('Spacing', seg(`${p}.density`, [{ value: 'tight', label: 'Tight' }, { value: 'normal', label: 'Normal' }, { value: 'airy', label: 'Airy' }])) : null,
@@ -2439,7 +2554,19 @@ function notificationsSection() {
     }
   };
   url.addEventListener('change', () => store({ url: url.value }, url.value.trim() ? 'Notification address saved' : 'Notifications off'));
-  const test = h('button', { type: 'button', class: 'btn btn-outline btn-sm', disabled: !n.url }, 'Send a test');
+  const test = h('button', { type: 'button', class: 'btn btn-outline btn-sm', disabled: !n.url && !n.bell }, 'Send a test');
+  const bell = toggle(n.bell, 'Immich notification bell', 'Shows in the bell at the top of Immich, on the web and in the app. Folio makes itself an API key that can only post notifications. Needs an Immich admin account.', {
+    onChange: async (on) => {
+      bell.querySelector('input').disabled = true;
+      try {
+        state.notify = (await api('/settings/bell', { method: on ? 'POST' : 'DELETE' })).notify;
+        toast(on ? 'Folio posted a first message to your Immich bell' : 'Immich bell off');
+      } catch (err) {
+        toast(err.message, { error: true });
+      }
+      renderPanel();
+    },
+  });
   test.addEventListener('click', async () => {
     test.disabled = true;
     test.textContent = 'Sending…';
@@ -2460,7 +2587,8 @@ function notificationsSection() {
       hint: 'An ntfy topic (ntfy.sh or your own server), a Discord webhook, or a Telegram bot link with ?chat_id=. Anyone who knows an ntfy topic can read it, so use a long, random one.',
     }),
     error,
-    n.url
+    bell,
+    n.url || n.bell
       ? h(
           'div',
           {},

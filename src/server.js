@@ -46,7 +46,7 @@ import {
 import * as proxy from './proxy.js';
 import { writeZip } from './zip.js';
 import { cleanWatermark, downloadSize, isOn, loadSharp, version as wmVersion, watermarked } from './watermark.js';
-import { cleanSettings, notify, send as sendNotification } from './notify.js';
+import { cleanSettings, notify, publicSettings, send as sendNotification, sendBell } from './notify.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
 import { LANGS, strings } from './i18n.js';
 import { load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
@@ -303,6 +303,9 @@ async function previewRoutes(req, res, url) {
 
 // ---- editor API ---------------------------------------------------------------------
 
+// Published versions kept per page.
+const HISTORY = 20;
+
 const editorView = (page) => ({
   ...summary(page),
   draft: page.draft,
@@ -357,21 +360,47 @@ async function editorApi(req, res, url) {
 
 
   // Notifications (one setting per person, for all their pages).
-  if (p === '/settings' && method === 'GET') return sendJson(res, 200, { notify: settings.get(user.id) });
+  if (p === '/settings' && method === 'GET') return sendJson(res, 200, { notify: publicSettings(settings.get(user.id)) });
   if (p === '/settings' && method === 'PUT') {
     const clean = cleanSettings((await readJson(req)).notify);
     if (clean.error) throw new HttpError(400, clean.error);
-    return sendJson(res, 200, { notify: settings.set(user.id, clean) });
+    const { bell } = settings.get(user.id);
+    return sendJson(res, 200, { notify: publicSettings(settings.set(user.id, bell ? { ...clean, bell } : clean)) });
   }
   if (p === '/settings/test' && method === 'POST') {
-    const { url } = settings.get(user.id);
-    if (!url) throw new HttpError(400, 'Add a notification address first.');
+    const { url, bell } = settings.get(user.id);
+    if (!url && !bell) throw new HttpError(400, 'Turn on a notification first.');
+    const text = 'Notifications work. You’ll hear from Folio when someone opens or downloads from your pages.';
     try {
-      await sendNotification(url, 'Folio', 'Notifications work. You’ll hear from Folio when someone opens or downloads from your pages.');
+      if (url) await sendNotification(url, 'Folio', text);
+      if (bell) await sendBell(bell, user.id, 'Folio', text);
     } catch (err) {
       throw new HttpError(502, err.name === 'TimeoutError' ? 'The notification service didn’t answer.' : err.message);
     }
     return sendJson(res, 200, { ok: true });
+  }
+  // Immich's bell: Folio makes itself an API key that can only create notifications.
+  if (p === '/settings/bell' && method === 'POST') {
+    if (!user.isAdmin) throw new HttpError(403, 'Only Immich admins can post to the notification bell. Use ntfy, Discord or Telegram instead.');
+    let created;
+    try {
+      created = await immich.api('POST', '/api-keys', { auth, body: { name: 'Folio notifications', permissions: ['notification.create'] } });
+    } catch (err) {
+      throw new HttpError(502, `Immich didn’t make the key: ${err.message}`);
+    }
+    const bell = { id: created.id || created.apiKey?.id, key: created.secret };
+    try {
+      await sendBell(bell, user.id, 'Folio', 'Folio will post here when someone opens or downloads from your pages.');
+    } catch (err) {
+      await immich.api('DELETE', `/api-keys/${bell.id}`, { auth }).catch(() => {});
+      throw new HttpError(502, `This Immich can’t take notifications yet (${err.message}). Updating Immich should fix it.`);
+    }
+    return sendJson(res, 200, { notify: publicSettings(settings.set(user.id, { ...settings.get(user.id), bell })) });
+  }
+  if (p === '/settings/bell' && method === 'DELETE') {
+    const { bell, ...rest } = settings.get(user.id);
+    if (bell?.id) await immich.api('DELETE', `/api-keys/${bell.id}`, { auth }).catch(() => {});
+    return sendJson(res, 200, { notify: publicSettings(settings.set(user.id, rest)) });
   }
 
   // Your own saved themes.
@@ -516,6 +545,10 @@ async function editorApi(req, res, url) {
 
   if (sub === '/publish' && method === 'POST') {
     let linkErrors = await ensureLinks(page, auth);
+    // Keep what was live before, newest first, so it can be brought back.
+    if (page.published && JSON.stringify(page.published) !== JSON.stringify(page.draft)) {
+      page.history = [{ at: page.publishedAt, config: page.published }, ...(page.history || [])].slice(0, HISTORY);
+    }
     page.published = structuredClone(page.draft);
     page.publishedAt = new Date().toISOString();
     touch();
@@ -524,6 +557,10 @@ async function editorApi(req, res, url) {
     await syncLinkSettings(page, auth);
     memo.clear();
     return sendJson(res, 200, { page: editorView(page), linkErrors });
+  }
+  if (sub === '/history' && method === 'GET') {
+    const live = page.published ? [{ at: page.publishedAt, live: true, config: page.published }] : [];
+    return sendJson(res, 200, { versions: [...live, ...(page.history || [])] });
   }
   if (sub === '/unpublish' && method === 'POST') {
     page.published = null;
@@ -606,6 +643,7 @@ load();
 for (const page of pages.all()) {
   page.draft = sanitizeDraft(page.draft);
   if (page.published) page.published = sanitizeDraft(page.published);
+  for (const v of page.history || []) v.config = sanitizeDraft(v.config);
 }
 save();
 

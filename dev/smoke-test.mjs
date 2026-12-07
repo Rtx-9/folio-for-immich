@@ -217,21 +217,35 @@ check('delete your theme', !(await api('/themes')).data.themes.some((t) => t.id 
 
 // --- language, section menu, back to top, photo protection, link preview
 check('unknown page language falls back to English', sanitizeDraft({ lang: 'xx' }).lang === 'en');
+const collagePhoto = sanitizeDraft({ version: 2, blocks: [{ type: 'photos', style: 'collage', photos: [{ id: '11111111-1111-4111-8111-111111111111', w: 9, h: 2 }] }] }).blocks[0];
+check('collage keeps photo sizes, within the grid', collagePhoto.style === 'collage' && collagePhoto.photos[0].w === 6 && collagePhoto.photos[0].h === 2, JSON.stringify(collagePhoto));
 const visitor = (await stored(page.id)).draft;
 const headed = visitor.blocks.filter((b) => ['albums', 'photos'].includes(b.type) && (b.albums?.length || b.photos?.length));
 headed.forEach((b, i) => (b.heading = `Section ${i + 1}`));
 Object.assign(visitor, { lang: 'fi', nav: { menu: true, toTop: true }, protect: true, share: { text: 'Hei kaikki', image: null } });
+const soon = new Date(Date.now() + 3 * 86400e3 + 3600e3).toISOString();
+visitor.blocks.push(
+  { type: 'countdown', id: 'c0c0c0c0c0c0c001', at: soon, tz: 'Europe/Helsinki', text: 'until the party', done: 'Party time' },
+  { type: 'countdown', id: 'c0c0c0c0c0c0c002', at: '2020-06-14T12:00:00Z', tz: 'Europe/Helsinki', done: 'We did it' },
+  { type: 'countdown', id: 'c0c0c0c0c0c0c003', at: '2020-06-14T12:00:00Z', tz: 'Europe/Helsinki' },
+  { type: 'countdown', id: 'c0c0c0c0c0c0c004', at: '2020-06-14T12:00:00Z', tz: 'Europe/Helsinki', style: 'date' },
+);
 await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: visitor } });
 await api(`/pages/${page.id}/publish`, { method: 'POST' });
 const fiHtml = await (await req(`/p/${page.slug}`)).text();
 check('page language sets lang and visitor text', fiHtml.includes('<html lang="fi">') && fiHtml.includes('Diaesitys') && fiHtml.includes('"locale":"fi"'));
 check('section menu links each headed block', headed.length >= 2 && headed.every((b) => fiHtml.includes(`href="#s-${b.id}"`) && fiHtml.includes(`id="s-${b.id}"`)));
 check('back-to-top button and photo protection', fiHtml.includes('class="to-top"') && /<body class="view-index[^"]* protect/.test(fiHtml));
+check('countdown counts down in the page language', /data-unit="day">3<\/b><span>päivää/.test(fiHtml) && fiHtml.includes('until the party') && fiHtml.includes('<template class="cd-after"><p class="cd-done">Party time'));
+check('a passed countdown shows its afterwards text, or nothing', fiHtml.includes('We did it') && !fiHtml.includes('id="s-c0c0c0c0c0c0c003"'));
+check('date block shows the date in the event time zone and language', fiHtml.includes('sunnuntaina 14. kesäkuuta 2020 · 15.00'), (fiHtml.match(/dc-date">[^]{0,120}/) || [''])[0]);
 check('link preview uses its own description', fiHtml.includes('<meta property="og:description" content="Hei kaikki">'));
 Object.assign(visitor, { lang: 'en', nav: { menu: false, toTop: false }, protect: false });
 await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: visitor } });
 await api(`/pages/${page.id}/publish`, { method: 'POST' });
 const enHtml = await (await req(`/p/${page.slug}`)).text();
+const history = (await api(`/pages/${page.id}/history`)).data.versions;
+check('version history keeps earlier published versions', history[0].live && history[0].config.lang === 'en' && history[1]?.config.lang === 'fi' && history.length >= 4, JSON.stringify(history.map((v) => v.config.lang)));
 check('all of it turns off again', !enHtml.includes('class="sitenav"') && !enHtml.includes('class="to-top"') && !/ protect[ "]/.test(enHtml.match(/<body[^>]*>/)[0]));
 
 // --- downloads off
@@ -316,6 +330,22 @@ await setNotify({ url: `${MOCK}/_capture/folio-smoke`, downloads: false });
 await req(`/p/${page.slug}/dl/${mine[0].id}/web`);
 check('download notifications can be turned off', (await inbox()).length === mark + 3);
 await setNotify({ url: '' });
+
+// --- Immich's notification bell
+const bellInbox = async () => {
+  await new Promise((r) => setTimeout(r, 300));
+  return (await fetch(`${MOCK}/api/notifications`, { headers: { cookie: 'immich_access_token=mock-session-token' } })).json();
+};
+const bellBefore = (await bellInbox()).length;
+const bellOn = await api('/settings/bell', { method: 'POST' });
+check('bell turns on and posts a first message', bellOn.status === 200 && bellOn.data.notify.bell === true && (await bellInbox()).length === bellBefore + 1);
+check('the bell key never reaches the editor', !JSON.stringify((await api('/settings')).data).includes('mock-key'));
+check('saving other settings keeps the bell', (await setNotify({ url: '' })).data.notify.bell === true);
+// (A page visit can't be tested here: this visitor was already counted in the last 30 minutes.)
+check('test message goes to the bell', (await api('/settings/test', { method: 'POST' })).status === 200);
+const bellGot = (await bellInbox()).slice(-1)[0];
+check('bell message is for the owner', /work/.test(bellGot?.description) && bellGot?.level === 'info' && /^[0-9a-f-]{36}$/.test(bellGot?.userId), JSON.stringify(bellGot));
+check('bell turns off', (await api('/settings/bell', { method: 'DELETE' })).data.notify.bell === false);
 
 // --- cleanup
 check('delete page', (await api(`/pages/${page.id}`, { method: 'DELETE' })).status === 200);

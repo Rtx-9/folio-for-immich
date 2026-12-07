@@ -1994,3 +1994,31 @@ img {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+/* Version history */
+.history {
+  display: grid;
+  gap: 4px;
+}
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.history-row:hover {
+  background: var(--bg-2);
+}
+.history-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.history-text small {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
