@@ -45,6 +45,12 @@ export const FONTS = {
   'System serif': { category: 'serif', system: 'ui-serif, Georgia, "Times New Roman", serif' },
 };
 
+// Your own fonts, besides the list above: any Google Font by name ("google:Bebas Neue")
+// or a font file uploaded to the page ("file:ab12cd.woff2").
+const CUSTOM_FONT = /^(google:[A-Za-z0-9][A-Za-z0-9 ]{1,39}|file:[a-z0-9]+\.(woff2|woff|ttf|otf))$/;
+export const isFont = (v) => typeof v === 'string' && (Boolean(FONTS[v]) || CUSTOM_FONT.test(v));
+const fileFamily = (v) => `folio-${v.slice(5).split('.')[0]}`;
+
 const theme = (bg, text, accent, heading, body, headingCase, headingWeight, radius) => ({ bg, text, accent, heading, body, headingCase, headingWeight, radius });
 
 export const PRESETS = [
@@ -345,8 +351,11 @@ export function sanitizeDraft(input = {}) {
       bg: hex(t.bg, d.theme.bg),
       text: hex(t.text, d.theme.text),
       accent: hex(t.accent, d.theme.accent),
-      heading: FONTS[t.heading] ? t.heading : d.theme.heading,
-      body: FONTS[t.body] ? t.body : d.theme.body,
+      heading: isFont(t.heading) ? t.heading : d.theme.heading,
+      body: isFont(t.body) ? t.body : d.theme.body,
+      // Optional: empty means "follow the text / background colors".
+      headingColor: hex(t.headingColor, ''),
+      surface: hex(t.surface, ''),
       headingCase: pick(t.headingCase, OPTIONS.headingCase, 'normal'),
       headingWeight: pick(t.headingWeight, OPTIONS.headingWeight, 'regular'),
       radius: num(t.radius, 0, 32, d.theme.radius),
@@ -411,6 +420,8 @@ const FALLBACK = {
   mono: 'ui-monospace, SFMono-Regular, Consolas, monospace',
 };
 export function fontStack(name) {
+  if (name?.startsWith('google:')) return `"${name.slice(7)}", ${FALLBACK.sans}`;
+  if (name?.startsWith('file:')) return `"${fileFamily(name)}", ${FALLBACK.sans}`;
   const font = FONTS[name] || FONTS.Inter;
   if (font.system) return font.system;
   return `"${name}", ${FALLBACK[font.category] || FALLBACK.sans}`;
@@ -418,7 +429,20 @@ export function fontStack(name) {
 
 export function googleFontsHref(names) {
   const families = [...new Set(names)]
-    .filter((n) => FONTS[n] && !FONTS[n].system)
-    .map((n) => `family=${n.replace(/ /g, '+')}:wght@${FONTS[n].weights}`);
+    .map((n) => {
+      // A custom Google Font loads in its regular weight; we don't know which others it has.
+      if (n?.startsWith('google:')) return `family=${n.slice(7).replace(/ /g, '+')}`;
+      return FONTS[n] && !FONTS[n].system ? `family=${n.replace(/ /g, '+')}:wght@${FONTS[n].weights}` : null;
+    })
+    .filter(Boolean);
   return families.length ? `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap` : null;
+}
+
+// @font-face rules for uploaded font files.
+const FONT_FORMAT = { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' };
+export function fontFaces(names) {
+  return [...new Set(names)]
+    .filter((n) => n?.startsWith('file:') && CUSTOM_FONT.test(n))
+    .map((n) => `@font-face{font-family:"${fileFamily(n)}";src:url("/_folio/img/${n.slice(5)}") format("${FONT_FORMAT[n.split('.').pop()]}");font-display:swap}`)
+    .join('');
 }

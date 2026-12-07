@@ -1,7 +1,7 @@
 // Server-side rendering of public pages (and the editor's live preview).
 import { version } from './config.js';
 import { esc, safeJson } from './http.js';
-import { FONTS, fontStack, googleFontsHref, mix, readableOn } from './themes.js';
+import { fontFaces, FONTS, fontStack, googleFontsHref, mix, readableOn } from './themes.js';
 
 const ICONS = {
   back: '<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
@@ -71,8 +71,9 @@ function themeVars(cfg) {
     '--on-accent': readableOn(t.accent),
     '--muted': mix(t.text, t.bg, 0.38),
     '--line': mix(t.bg, t.text, 0.14),
-    '--surface': mix(t.bg, t.text, 0.05),
-    '--surface-2': mix(t.bg, t.text, 0.1),
+    '--surface': t.surface || mix(t.bg, t.text, 0.05),
+    '--surface-2': mix(t.surface || t.bg, t.text, t.surface ? 0.06 : 0.1),
+    '--h-color': t.headingColor || t.text,
     '--font-h': fontStack(t.heading),
     '--font-b': fontStack(t.body),
     '--h-weight': String(weight),
@@ -87,7 +88,7 @@ function themeVars(cfg) {
     '--fx': `${h.focusX}%`,
     '--fy': `${h.focusY}%`,
   };
-  return `:root{${Object.entries(vars)
+  return `${fontFaces([t.heading, t.body])}:root{${Object.entries(vars)
     .map(([k, v]) => `${k}:${v}`)
     .join(';')};color-scheme:${dark ? 'dark' : 'light'}}`;
 }

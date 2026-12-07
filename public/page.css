@@ -39,6 +39,7 @@ h2,
 h3 {
   margin: 0;
   font-family: var(--font-h);
+  color: var(--h-color, inherit);
   font-weight: var(--h-weight);
   text-transform: var(--h-case);
   letter-spacing: var(--h-track);

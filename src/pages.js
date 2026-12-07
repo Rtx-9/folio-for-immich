@@ -216,7 +216,8 @@ export async function deletePage(page, auth) {
 }
 
 export function pruneImages(page) {
-  const used = new Set(configs(page).flatMap((c) => [c.cover, c.logo]).filter(Boolean));
+  const font = (f) => (f?.startsWith('file:') ? f.slice(5) : null);
+  const used = new Set(configs(page).flatMap((c) => [c.cover, c.logo, font(c.theme.heading), font(c.theme.body)]).filter(Boolean));
   page.images = page.images.filter((image) => {
     if (used.has(image)) return true;
     fs.rm(path.join(uploadsDir, image), () => {});
@@ -225,6 +226,24 @@ export function pruneImages(page) {
 }
 
 // ---- uploaded images -----------------------------------------------------------
+
+// Font files, recognised by their first bytes (never by the name someone gave them).
+const FONT_SIGNATURES = [
+  { ext: 'woff2', test: (b) => b.subarray(0, 4).toString('latin1') === 'wOF2' },
+  { ext: 'woff', test: (b) => b.subarray(0, 4).toString('latin1') === 'wOFF' },
+  { ext: 'otf', test: (b) => b.subarray(0, 4).toString('latin1') === 'OTTO' },
+  { ext: 'ttf', test: (b) => b.readUInt32BE(0) === 0x00010000 || b.subarray(0, 4).toString('latin1') === 'true' },
+];
+
+export function storeFont(page, buffer) {
+  const kind = FONT_SIGNATURES.find((s) => buffer.length > 12 && s.test(buffer));
+  if (!kind) throw new HttpError(415, 'Please upload a WOFF2, WOFF, TTF or OTF font file.');
+  const name = `${randomId(10)}.${kind.ext}`;
+  fs.writeFileSync(path.join(uploadsDir, name), buffer);
+  page.images.push(name);
+  save();
+  return `file:${name}`;
+}
 
 const SIGNATURES = [
   { ext: 'jpg', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },

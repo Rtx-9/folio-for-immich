@@ -1126,6 +1126,26 @@ img {
 .font-list button[aria-selected='true'] {
   background: var(--bg-3);
 }
+.font-custom {
+  display: grid;
+  gap: 6px;
+  padding: 6px 4px 10px;
+}
+.font-custom-row {
+  display: flex;
+  gap: 6px;
+}
+.font-custom-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.font-list .font-custom button {
+  width: auto;
+  font-size: 13px;
+}
+.font-custom .hint:empty {
+  display: none;
+}
 
 /* slug field */
 .slug {

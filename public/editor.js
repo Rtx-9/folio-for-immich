@@ -199,7 +199,22 @@ async function copy(text) {
 }
 
 const FALLBACK = { serif: 'Georgia, serif', script: 'cursive', mono: 'ui-monospace, monospace' };
+// Custom fonts: "google:Bebas Neue" (any Google Font) or "file:ab12.woff2" (uploaded).
+const loadedCustom = new Set();
+function loadCustomFont(name) {
+  if (!name || loadedCustom.has(name) || !/^(google|file):/.test(name)) return;
+  loadedCustom.add(name);
+  if (name.startsWith('google:')) document.head.append(h('link', { rel: 'stylesheet', href: googleHref(name.slice(7)) }));
+  else document.head.append(h('style', {}, `@font-face{font-family:"${fileFamily(name)}";src:url("/_folio/img/${name.slice(5)}");font-display:swap}`));
+}
+const googleHref = (family) => `https://fonts.googleapis.com/css2?family=${family.trim().replace(/ /g, '+')}&display=swap`;
+const fileFamily = (name) => `folio-${name.slice(5).split('.')[0]}`;
+const fontLabel = (name) => (name.startsWith('google:') ? name.slice(7) : name.startsWith('file:') ? 'Your uploaded font' : name);
 function fontStack(name) {
+  if (/^(google|file):/.test(name || '')) {
+    loadCustomFont(name);
+    return `"${name.startsWith('google:') ? name.slice(7) : fileFamily(name)}", system-ui, sans-serif`;
+  }
   const font = state.meta.fonts[name] || state.meta.fonts.Inter;
   if (font.system) return font.system;
   return `"${name}", ${FALLBACK[font.category] || 'system-ui, sans-serif'}`;
@@ -1043,12 +1058,25 @@ function colorField(path, label, onChange) {
 const FONT_GROUPS = { sans: 'Sans serif', display: 'Display', serif: 'Serif', script: 'Handwriting', mono: 'Monospace' };
 function fontPicker(path) {
   const current = get(path);
-  const button = h('button', { type: 'button', class: 'font-button', 'data-menu-toggle': '', style: { fontFamily: fontStack(current) } }, current, icon('chevron'));
+  const button = h('button', { type: 'button', class: 'font-button', 'data-menu-toggle': '', style: { fontFamily: fontStack(current) } }, fontLabel(current), icon('chevron'));
   const wrap = h('div', { class: 'font-picker' }, button);
   button.addEventListener('click', () => {
     if (wrap.querySelector('.font-list')) return closeMenus();
     closeMenus();
     const list = h('div', { class: 'font-list', role: 'listbox' });
+    const choose = (name) => {
+      closeMenus();
+      state.draft.theme.preset = 'custom';
+      set(path, name, { rerender: true });
+    };
+    list.append(customFontRow(choose));
+    const yours = [...new Set([state.draft.theme.heading, state.draft.theme.body])].filter((n) => /^(google|file):/.test(n));
+    if (yours.length) {
+      list.append(h('div', { class: 'font-group' }, 'Your fonts'));
+      for (const name of yours) {
+        list.append(h('button', { type: 'button', role: 'option', 'aria-selected': String(name === get(path)), style: { fontFamily: fontStack(name) }, onclick: () => choose(name) }, fontLabel(name)));
+      }
+    }
     for (const [group, label] of Object.entries(FONT_GROUPS)) {
       const fonts = Object.entries(state.meta.fonts).filter(([, f]) => f.category === group);
       if (!fonts.length) continue;
@@ -1076,6 +1104,66 @@ function fontPicker(path) {
     wrap.append(list);
     list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   });
+  return wrap;
+}
+
+// Any Google Font by name, or your own font file.
+function customFontRow(choose) {
+  const input = h('input', { class: 'input', placeholder: 'Any Google Font, e.g. Bebas Neue', maxlength: 40, 'aria-label': 'Google Font name' });
+  const use = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, 'Use');
+  const status = h('p', { class: 'hint', role: 'status' });
+  const tryGoogle = () => {
+    const family = input.value.trim().replace(/\s+/g, ' ');
+    if (!/^[A-Za-z0-9][A-Za-z0-9 ]{1,39}$/.test(family)) return (status.textContent = 'Type the font’s name as Google Fonts shows it.');
+    status.textContent = 'Loading…';
+    use.disabled = true;
+    // Google Fonts answers 400 for a name it doesn't have, which fails the stylesheet.
+    const link = h('link', { rel: 'stylesheet', href: googleHref(family) });
+    link.onload = () => {
+      loadedCustom.add(`google:${family}`);
+      choose(`google:${family}`);
+    };
+    link.onerror = () => {
+      link.remove();
+      use.disabled = false;
+      status.textContent = `Google Fonts has no font called “${family}”.`;
+    };
+    document.head.append(link);
+  };
+  use.addEventListener('click', tryGoogle);
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), tryGoogle()));
+  const file = h('input', { type: 'file', accept: '.woff2,.woff,.ttf,.otf', hidden: true });
+  const upload = h('button', { type: 'button', class: 'btn btn-ghost btn-sm' }, icon('upload'), 'Upload a font file');
+  upload.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => {
+    const f = file.files[0];
+    if (!f) return;
+    status.textContent = `Uploading ${f.name}…`;
+    try {
+      const { font } = await api(`/pages/${state.page.id}/fonts`, { method: 'POST', raw: f, headers: { 'content-type': 'application/octet-stream' } });
+      choose(font);
+      toast(`${f.name} added`);
+    } catch (err) {
+      status.textContent = err.message;
+    }
+  });
+  return h('div', { class: 'font-custom', onclick: (e) => e.stopPropagation() }, h('div', { class: 'font-custom-row' }, input, use), upload, file, status);
+}
+
+// A color that can follow the theme ("Auto") or be set by hand.
+function optionalColorField(path, label, autoValue) {
+  const wrap = colorField(path, label);
+  const [picker, text] = wrap.querySelectorAll('input');
+  const reset = h('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: `${label}: follow the theme again` }, 'Auto');
+  reset.addEventListener('click', () => set(path, '', { rerender: true }));
+  reset.hidden = !get(path);
+  wrap.querySelector('.label').append(reset);
+  for (const el of [picker, text]) el.addEventListener('input', () => (reset.hidden = !get(path)));
+  if (!get(path)) {
+    picker.value = autoValue();
+    text.value = '';
+    text.placeholder = 'Auto';
+  }
   return wrap;
 }
 
@@ -2029,7 +2117,7 @@ function designTab() {
       'Theme',
       `${state.meta.presets.length} looks to start from — tweak anything below.`,
       presetGrid(t.preset, (p) => {
-        Object.assign(state.draft.theme, { preset: p.id, ...p.theme });
+        Object.assign(state.draft.theme, { preset: p.id, headingColor: '', surface: '', ...p.theme });
         changed({ rerender: true });
       }),
     ),
@@ -2037,11 +2125,17 @@ function designTab() {
       'Colors',
       null,
       h('div', { class: 'colors' }, colorField('theme.bg', 'Background', checkContrast), colorField('theme.text', 'Text', checkContrast), colorField('theme.accent', 'Accent')),
+      h(
+        'div',
+        { class: 'colors' },
+        optionalColorField('theme.headingColor', 'Headings', () => state.draft.theme.text),
+        optionalColorField('theme.surface', 'Cards', () => state.draft.theme.bg),
+      ),
       contrastNote,
     ),
     section(
       'Typography',
-      `${Object.keys(state.meta.fonts).length} fonts`,
+      `${Object.keys(state.meta.fonts).length} fonts, any Google Font, or your own font file`,
       field('Headings', fontPicker('theme.heading')),
       field('Body text', fontPicker('theme.body')),
       h(

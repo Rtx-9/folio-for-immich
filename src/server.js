@@ -36,6 +36,7 @@ import {
   pruneImages,
   pruneLinks,
   repairLink,
+  storeFont,
   storeImage,
   summary,
   syncLinkSettings,
@@ -437,6 +438,10 @@ async function editorApi(req, res, url) {
     const image = storeImage(page, buffer);
     return sendJson(res, 201, { image });
   }
+  if (sub === '/fonts' && method === 'POST') {
+    const font = storeFont(page, await readBody(req, config.maxUploadBytes));
+    return sendJson(res, 201, { font });
+  }
   if (sub === '/images/from-asset' && method === 'POST') {
     const { assetId } = await readJson(req);
     if (typeof assetId !== 'string' || !UUID.test(assetId)) throw new HttpError(400, 'Invalid asset');
@@ -463,7 +468,7 @@ async function handle(req, res) {
   }
   if (p.startsWith('/_folio/img/')) {
     const name = p.slice('/_folio/img/'.length);
-    if (!/^[a-z0-9]+\.(jpg|png|webp|gif|avif)$/.test(name)) throw new HttpError(404, 'Not found');
+    if (!/^[a-z0-9]+\.(jpg|png|webp|gif|avif|woff2|woff|ttf|otf)$/.test(name)) throw new HttpError(404, 'Not found');
     return serveFile(req, res, path.join(uploadsDir, name), { cache: 'public, max-age=31536000, immutable' });
   }
   if (p.startsWith('/_folio/api/')) return editorApi(req, res, url);

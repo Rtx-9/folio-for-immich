@@ -113,6 +113,25 @@ await api(`/pages/${page.id}/publish`, { method: 'POST' });
 check('removed photo is unshared after publishing', (await status(`/p/${page.slug}/m/${photosBlock.id}/${picked[0].id}/preview`)) !== 200);
 check('remaining photos still work', (await status(`/p/${page.slug}/m/${photosBlock.id}/${picked[1].id}/preview`)) === 200);
 
+// --- your own fonts and colors
+const own = sanitizeDraft({ theme: { heading: 'google:Bebas Neue', body: 'file:abc123.woff2', headingColor: '#FF0000', surface: '#112233' } }).theme;
+check('custom fonts and colors pass validation', own.heading === 'google:Bebas Neue' && own.body === 'file:abc123.woff2' && own.headingColor === '#ff0000' && own.surface === '#112233', JSON.stringify(own));
+const bad = sanitizeDraft({ theme: { heading: 'google:"><script>', body: 'file:../folio.json', headingColor: 'red' } }).theme;
+check('unsafe font names and colors are refused', !bad.heading.includes('<') && !bad.body.includes('..') && bad.headingColor === '', JSON.stringify(bad));
+const octet = { 'content-type': 'application/octet-stream' };
+check('non-font upload is refused', (await api(`/pages/${page.id}/fonts`, { method: 'POST', body: Buffer.from('definitely not a font file'), json: false, headers: octet })).status === 415);
+const fontUp = await api(`/pages/${page.id}/fonts`, { method: 'POST', body: Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(60)]), json: false, headers: octet });
+check('font file upload', fontUp.status === 201 && /^file:[a-z0-9]+\.woff2$/.test(fontUp.data?.font), JSON.stringify(fontUp.data));
+const styled = (await stored(page.id)).draft;
+styled.theme = { ...styled.theme, heading: 'google:Bebas Neue', body: fontUp.data.font, headingColor: '#ff0000', surface: '#112233' };
+await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: styled } });
+await api(`/pages/${page.id}/publish`, { method: 'POST' });
+const styledHtml = await (await req(`/p/${page.slug}`)).text();
+check('page loads the Google Font and the uploaded font', styledHtml.includes('family=Bebas+Neue') && styledHtml.includes(`url("/_folio/img/${fontUp.data.font.slice(5)}") format("woff2")`));
+check('page uses the heading and card colors', styledHtml.includes('--h-color:#ff0000') && styledHtml.includes('--surface:#112233'));
+const fontRes = await req(`/_folio/img/${fontUp.data.font.slice(5)}`);
+check('uploaded font is served (and kept after publishing)', fontRes.status === 200 && fontRes.headers.get('content-type') === 'font/woff2');
+
 // --- downloads off
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: false } } });
 check('original blocked when downloads are off', (await status(`/p/${page.slug}/m/${mine[0].id}/${assetId}/original`)) === 403);
