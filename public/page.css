@@ -1585,3 +1585,104 @@ main#content {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
+
+/* ---- section menu and back to top ---------------------------------------------- */
+.sitenav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--line);
+}
+.sitenav-inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 56px;
+}
+.sitenav-title {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--h-color);
+  font: var(--h-weight) 1.05rem/1.2 var(--font-h);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.sitenav-links {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sitenav-links::-webkit-scrollbar {
+  display: none;
+}
+.sitenav-links a {
+  flex: none;
+  padding: 12px 12px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.2s, background-color 0.2s;
+}
+.sitenav-links a:hover {
+  color: var(--fg);
+}
+.sitenav-links a[aria-current] {
+  color: var(--fg);
+  background: var(--surface);
+}
+.sitenav ~ main .block {
+  scroll-margin-top: 64px;
+}
+@media (max-width: 640px) {
+  .sitenav-title {
+    display: none;
+  }
+  .sitenav-links {
+    margin-left: 0;
+  }
+}
+
+.to-top {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+  opacity: 0;
+  translate: 0 12px;
+  pointer-events: none;
+  transition: opacity 0.2s ease, translate 0.25s ease;
+}
+.to-top.is-shown {
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+}
+.to-top .icon {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---- photo protection: no drag, no long-press save menu ------------------------- */
+.protect img,
+.protect video {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}

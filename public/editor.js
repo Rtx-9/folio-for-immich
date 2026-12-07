@@ -1305,8 +1305,8 @@ function sortable(el, { list, index, handle, axis = 'y', onDrop }) {
 // ---- image fields (cover, logo) -------------------------------------------------------------
 
 function imageField(kind) {
-  const value = state.draft[kind];
-  const fallback = kind === 'cover' ? 'First album or photo' : 'No logo';
+  const value = get(kind);
+  const fallback = { cover: 'First album or photo', logo: 'No logo', 'share.image': 'Cover photo' }[kind];
   const file = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,image/gif,image/avif', hidden: true });
   const busy = (on) => wrap.querySelectorAll('button').forEach((b) => (b.disabled = on));
   file.addEventListener('change', async () => {
@@ -1323,7 +1323,7 @@ function imageField(kind) {
   });
   const fromImmich = () =>
     photoPicker({
-      title: kind === 'cover' ? 'Choose a cover photo' : 'Choose a logo',
+      title: { cover: 'Choose a cover photo', logo: 'Choose a logo', 'share.image': 'Choose a share image' }[kind],
       single: true,
       onDone: async ([asset]) => {
         busy(true);
@@ -1539,6 +1539,7 @@ function contentTab() {
       blockCards.length ? blockCards : h('div', { class: 'notice' }, icon('info'), h('p', {}, h('b', {}, 'No blocks yet. '), 'Add albums, hand-picked photos, text and more.')),
       addWrap,
       card({ id: 'footer', iconName: 'footer', title: 'Footer', summary: state.draft.footer.text || state.draft.footer.contactLabel || '', body: footerEditor }),
+      card({ id: 'share', iconName: 'link', title: 'Link preview', summary: state.draft.share.text || 'Cover photo and subtitle', body: shareEditor }),
     ),
   ];
 }
@@ -1606,6 +1607,29 @@ function footerEditor() {
       field('Button link', textInput('footer.contactUrl', { placeholder: 'you@example.com or https://…', maxlength: 500, label: 'Button link' })),
     ),
     h('div', { style: { marginTop: '12px' } }, toggle('footer.poweredBy', 'Show “Shared with Immich” credit')),
+  ];
+}
+
+// What chat apps show when the link is pasted, drawn the way they draw it.
+function shareEditor() {
+  const d = state.draft;
+  // Same order the page uses: own image, cover photo, first album cover, first picked photo.
+  const album = d.blocks.find((b) => b.type === 'albums' && b.albums.length)?.albums[0];
+  const photo = d.blocks.find((b) => b.type === 'photos' && b.photos.length)?.photos[0];
+  const auto = album ? album.coverAssetId || albumInfo(album.albumId)?.thumb : photo?.id;
+  const image = d.share.image ? `/_folio/img/${d.share.image}` : d.cover ? `/_folio/img/${d.cover}` : thumbUrl(auto, 'preview');
+  const desc = d.share.text || d.subtitle;
+  return [
+    h(
+      'div',
+      { class: 'share-card' },
+      image ? h('img', { src: image, alt: '' }) : h('div', { class: 'share-card-empty' }, 'No image yet'),
+      h('div', { class: 'share-card-text' }, h('small', {}, location.host), h('b', {}, d.title), desc ? h('span', {}, desc) : null),
+    ),
+    field('Description', textInput('share.text', { multiline: true, rows: 3, maxlength: 300, placeholder: d.subtitle || 'One sentence about the page', label: 'Description' }), {
+      hint: 'Shown when the link is pasted into WhatsApp, Messenger, iMessage and others. Empty uses the subtitle.',
+    }),
+    field('Image', imageField('share.image'), { hint: 'Empty uses the cover photo. Apps crop it wide, to 1.91:1.' }),
   ];
 }
 
@@ -2296,7 +2320,15 @@ function designTab() {
       field('Motion', seg('theme.motion', [{ value: 'off', label: 'Off' }, { value: 'subtle', label: 'Subtle' }, { value: 'lively', label: 'Lively' }]), {
         hint: 'How the page opens, and how photos appear as visitors scroll. Visitors who ask their device for less motion always get none.',
       }),
+      toggle('protect', 'Make photos harder to save', 'Turns off right-click, dragging and long-press saving. Screenshots still work.'),
     ),
+    section(
+      'Navigation',
+      null,
+      toggle('nav.menu', 'Section menu', 'A bar at the top that jumps to each block with a heading. Shows when two or more blocks have one.'),
+      toggle('nav.toTop', 'Back-to-top button', 'Appears after scrolling down a screen.'),
+    ),
+    section('Language', 'For the buttons, dates and messages visitors see. Your own text stays as you write it.', field('Page language', langSelect())),
     section(
       'Layout',
       null,
@@ -2310,6 +2342,13 @@ function designTab() {
       field('Spacing', seg('gallery.density', [{ value: 'tight', label: 'Tight' }, { value: 'normal', label: 'Normal' }, { value: 'airy', label: 'Airy' }])),
     ),
   ];
+}
+
+function langSelect() {
+  const select = h('select', { class: 'select', 'aria-label': 'Page language' }, Object.entries(state.meta.langs).map(([value, label]) => h('option', { value }, label)));
+  select.value = state.draft.lang;
+  select.addEventListener('change', () => set('lang', select.value));
+  return select;
 }
 
 // ---- sharing tab ------------------------------------------------------------------------------

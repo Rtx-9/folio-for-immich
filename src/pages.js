@@ -220,7 +220,7 @@ export async function deletePage(page, auth) {
 export function pruneImages(page) {
   const font = (f) => (f?.startsWith('file:') ? f.slice(5) : null);
   const used = new Set([
-    ...configs(page).flatMap((c) => [c.cover, c.logo, font(c.theme.heading), font(c.theme.body)]).filter(Boolean),
+    ...configs(page).flatMap((c) => [c.cover, c.logo, c.share.image, font(c.theme.heading), font(c.theme.body)]).filter(Boolean),
     ...themes.files(),
     page.sharing.watermark?.logo,
   ]);

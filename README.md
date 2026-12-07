@@ -42,6 +42,11 @@ clients, guests or family.
   that photo, even through the password page. On a computer, **Send to my phone** shows a
   QR code that opens the current photo on your phone. **ZIP downloads** of whole albums and photo blocks, as **originals,
   web size** (about 1440 px), or let the visitor choose.
+- **Page language:** buttons, dates and messages visitors see in English, Finnish,
+  Swedish, German, French or Spanish.
+- **Section menu and back-to-top button:** an optional bar that jumps to each headed
+  block, and a button that appears after scrolling. You can also make photos harder to
+  save (no right-click, drag or long-press menu).
 - **Watermarks** burned into the photos: your text or logo, in a corner, the center or
   all over. Visitors can't get an unmarked copy.
 - **Notifications** on your phone when someone opens a page or downloads, via
@@ -49,7 +54,8 @@ clients, guests or family.
 - **Password protection, expiry dates, download on/off, hide from search engines.**
   These take effect immediately, even on a page that is already live.
 - **Draft → Publish** with a live desktop/tablet/phone preview. Custom page address
-  (`/p/your-name`), link previews for WhatsApp/iMessage, and a view counter.
+  (`/p/your-name`), link previews for WhatsApp/iMessage with your own description and
+  image, and a view counter. When the page has a logo, browser tabs show it as the icon.
 
 ## How it works
 

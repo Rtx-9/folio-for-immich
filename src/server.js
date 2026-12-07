@@ -48,6 +48,7 @@ import { writeZip } from './zip.js';
 import { cleanWatermark, downloadSize, isOn, loadSharp, version as wmVersion, watermarked } from './watermark.js';
 import { cleanSettings, notify, send as sendNotification } from './notify.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
+import { LANGS, strings } from './i18n.js';
 import { load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
 import { albumEntries, FONTS, latestBlocks, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, STYLE_DEFAULTS, TEMPLATES } from './themes.js';
 
@@ -89,7 +90,7 @@ async function resolveAlbums(page, cfg, base) {
           start: album.startDate || null,
           end: album.endDate || null,
           order: album.order || 'desc',
-          dateText: dateLabel(album.startDate, album.endDate),
+          dateText: dateLabel(album.startDate, album.endDate, cfg.lang),
           coverUrl: coverId ? `${base}/m/${entry.albumId}/${coverId}/preview${wmVersion(page) ? `?v=${wmVersion(page)}` : ''}` : null,
           href: `${base}/a/${entry.albumId}`,
         });
@@ -273,7 +274,7 @@ async function publicRoutes(req, res, url) {
   const cfg = page.published;
 
   if (rest === '/unlock' && req.method === 'POST') {
-    if (rateLimited(req)) return sendHtml(res, 429, renderLocked({ cfg, page, base, error: 'Too many attempts. Wait a minute and try again.' }));
+    if (rateLimited(req)) return sendHtml(res, 429, renderLocked({ cfg, page, base, error: strings(cfg.lang).tooMany }));
     const form = await readForm(req);
     if (!page.password || checkPassword(page.password, form.password)) {
       const headers = page.password
@@ -281,7 +282,7 @@ async function publicRoutes(req, res, url) {
         : {};
       return redirect(res, base, 303, headers);
     }
-    return sendHtml(res, 401, renderLocked({ cfg, page, base, error: 'That password is not right.' }));
+    return sendHtml(res, 401, renderLocked({ cfg, page, base, error: strings(cfg.lang).wrongPassword }));
   }
 
   if (!isUnlocked(req, page)) {
@@ -328,7 +329,7 @@ async function editorApi(req, res, url) {
   let m;
 
   if (p === '/meta') {
-    return sendJson(res, 200, { version, watermarks: Boolean(await loadSharp()), styleDefaults: STYLE_DEFAULTS, presets: PRESETS, fonts: FONTS, options: OPTIONS, templates: templateInfo(), immichUrl: config.proxy ? '/' : null });
+    return sendJson(res, 200, { version, watermarks: Boolean(await loadSharp()), styleDefaults: STYLE_DEFAULTS, presets: PRESETS, fonts: FONTS, options: OPTIONS, langs: LANGS, templates: templateInfo(), immichUrl: config.proxy ? '/' : null });
   }
 
   // Custom header requirement blocks cross-site form posts (CSRF).

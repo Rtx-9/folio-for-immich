@@ -3,6 +3,7 @@
 (() => {
   const F = window.FOLIO || {};
   const base = F.base;
+  const T = F.t || {};
   document.documentElement.classList.add('js');
   const MOTION = document.body.className.match(/\bmo-(\w+)/)?.[1] || 'subtle';
   const ANIMATE = MOTION !== 'off' && !F.edit && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,7 +57,8 @@
     const sec = String(s % 60).padStart(2, '0');
     return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
   };
-  const longDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const longDate = (iso) => (iso ? new Date(iso).toLocaleDateString(F.locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+  const plural = (n, [one, other]) => `${n.toLocaleString(F.locale)} ${new Intl.PluralRules(F.locale).select(n) === 'one' ? one : other}`;
   const text = (s) => {
     const span = document.createElement('span');
     span.textContent = s;
@@ -105,7 +107,7 @@
     el.type = 'button';
     el.className = 'g-item';
     el.dataset.index = String(index);
-    el.setAttribute('aria-label', asset.caption || `${asset.video ? 'Play video' : 'Open photo'} ${index + 1}`);
+    el.setAttribute('aria-label', asset.caption || `${asset.video ? T.playVideo : T.openPhoto} ${index + 1}`);
     const img = new Image();
     img.alt = asset.caption || '';
     img.loading = 'lazy';
@@ -163,7 +165,7 @@
     const s = settingsFor(gallery);
     gallery.dataset.density = s.density;
     if (!assets.length) {
-      gallery.innerHTML = '<div class="g-error">Nothing to show here yet.</div>';
+      gallery.innerHTML = `<div class="g-error">${text(T.empty)}</div>`;
       return;
     }
     const dpr = window.devicePixelRatio || 1;
@@ -197,7 +199,7 @@
       });
       const nav = document.createElement('div');
       nav.className = 'g-nav';
-      nav.innerHTML = `<button type="button" aria-label="Scroll back">${ICON.prev}</button><button type="button" aria-label="Scroll forward">${ICON.next}</button>`;
+      nav.innerHTML = `<button type="button" aria-label="${text(T.scrollBack)}">${ICON.prev}</button><button type="button" aria-label="${text(T.scrollForward)}">${ICON.next}</button>`;
       nav.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         if (!btn) return;
@@ -258,7 +260,7 @@
     try {
       renderGallery(gallery, ref, await loadRef(ref));
     } catch {
-      gallery.innerHTML = '<div class="g-error">These photos could not be loaded right now. Try refreshing the page.</div>';
+      gallery.innerHTML = `<div class="g-error">${text(T.loadFailed)}</div>`;
     }
   }
 
@@ -293,22 +295,22 @@
       root.className = 'lb';
       root.setAttribute('role', 'dialog');
       root.setAttribute('aria-modal', 'true');
-      root.setAttribute('aria-label', 'Photo viewer');
+      root.setAttribute('aria-label', T.viewer);
       root.innerHTML = `
         <div class="lb-top">
           <span class="lb-count" aria-live="polite"></span>
           <div class="lb-tools">
-            <button class="lb-btn" data-act="play" aria-label="Play slideshow">${ICON.play}</button>
-            ${F.allowDownload ? `<a class="lb-btn" data-act="download" aria-label="${F.downloadSize === 'web' ? 'Download' : F.downloadSize === 'choice' ? 'Download options' : 'Download original'}" download>${ICON.download}</a>` : ''}
-            ${!F.preview && matchMedia('(pointer: fine)').matches ? `<button class="lb-btn" data-act="phone" aria-label="Send to my phone">${ICON.phone}</button>` : ''}
-            ${document.fullscreenEnabled ? `<button class="lb-btn" data-act="full" aria-label="Full screen">${ICON.expand}</button>` : ''}
-            <button class="lb-btn" data-act="close" aria-label="Close">${ICON.close}</button>
+            <button class="lb-btn" data-act="play" aria-label="${text(T.play)}">${ICON.play}</button>
+            ${F.allowDownload ? `<a class="lb-btn" data-act="download" aria-label="${text(F.downloadSize === 'web' ? T.download : F.downloadSize === 'choice' ? T.downloadOptions : T.downloadOriginal)}" download>${ICON.download}</a>` : ''}
+            ${!F.preview && matchMedia('(pointer: fine)').matches ? `<button class="lb-btn" data-act="phone" aria-label="${text(T.sendPhone)}">${ICON.phone}</button>` : ''}
+            ${document.fullscreenEnabled ? `<button class="lb-btn" data-act="full" aria-label="${text(T.fullScreen)}">${ICON.expand}</button>` : ''}
+            <button class="lb-btn" data-act="close" aria-label="${text(T.close)}">${ICON.close}</button>
           </div>
         </div>
         <div class="lb-stage">
           <div class="lb-progress"></div>
-          <button class="lb-btn lb-nav lb-prev" data-act="prev" aria-label="Previous">${ICON.prev}</button>
-          <button class="lb-btn lb-nav lb-next" data-act="next" aria-label="Next">${ICON.next}</button>
+          <button class="lb-btn lb-nav lb-prev" data-act="prev" aria-label="${text(T.previous)}">${ICON.prev}</button>
+          <button class="lb-btn lb-nav lb-next" data-act="next" aria-label="${text(T.next)}">${ICON.next}</button>
         </div>
         <div class="lb-bottom"></div>`;
       stage = root.querySelector('.lb-stage');
@@ -329,8 +331,8 @@
           e.preventDefault();
           e.stopPropagation(); // the page-wide click handler would close the menu again
           const asset = assets[index];
-          const items = [[media(ref, asset.id, 'original'), 'Original', 'Full quality']];
-          if (!asset.video) items.unshift([media(ref, asset.id, 'preview', 'dl=1'), 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
+          const items = [[media(ref, asset.id, 'original'), T.original, T.fullQuality]];
+          if (!asset.video) items.unshift([media(ref, asset.id, 'preview', 'dl=1'), T.webSize, T.smaller, `photo-${index + 1}.jpg`]);
           menu(dlBtn, items, root);
         }
         else if (act === 'phone') {
@@ -339,7 +341,7 @@
           closeMenu();
           const pop = document.createElement('div');
           pop.className = 'dl-pop qr-pop';
-          pop.innerHTML = `<img src="${base}/qr/${ref}/${assets[index].id}" width="200" height="200" alt="QR code for this photo"><p>Scan with your phone camera to open this photo there.</p>`;
+          pop.innerHTML = `<img src="${base}/qr/${ref}/${assets[index].id}" width="200" height="200" alt="${text(T.qrAlt)}"><p>${text(T.qrText)}</p>`;
           const rect = e.target.closest('[data-act]').getBoundingClientRect();
           pop.style.top = `${rect.bottom + 8}px`;
           pop.style.left = `${Math.max(16, Math.min(rect.left, document.documentElement.clientWidth - 256))}px`;
@@ -436,7 +438,7 @@
     function setPlaying(on) {
       playing = on;
       playBtn.innerHTML = on ? ICON.pause : ICON.play;
-      playBtn.setAttribute('aria-label', on ? 'Pause slideshow' : 'Play slideshow');
+      playBtn.setAttribute('aria-label', on ? T.pause : T.play);
       scheduleNext();
     }
 
@@ -518,8 +520,8 @@
       if (F.downloadSize === 'web') location.href = `${base}/dl/${ref}/web`;
       else if (F.downloadSize === 'choice') {
         menu(download, [
-          [`${base}/dl/${ref}/web`, 'Web size', 'Smaller, quick to share'],
-          [`${base}/dl/${ref}`, 'Original files', 'Full quality', null, ref],
+          [`${base}/dl/${ref}/web`, T.webSize, T.smaller],
+          [`${base}/dl/${ref}`, T.originalFiles, T.fullQuality, null, ref],
         ]);
       } else zipOriginals(ref, download);
       return;
@@ -562,7 +564,7 @@
       const { parts } = await r.json();
       if (parts.length === 1) location.href = `${base}/dl/${ref}/0`;
       else if (parts.length > 1) {
-        menu(button, parts.map((p) => [`${base}/dl/${ref}/${p.index}`, `Part ${p.index + 1}`, `${p.count} files · ${(p.size / 1e9).toFixed(1)} GB`]));
+        menu(button, parts.map((p) => [`${base}/dl/${ref}/${p.index}`, `${T.part} ${p.index + 1}`, `${plural(p.count, T.file)} · ${(p.size / 1e9).toLocaleString(F.locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} GB`]));
       }
     } finally {
       button.disabled = false;
@@ -593,6 +595,46 @@
       img.addEventListener('load', done, { once: true });
       img.addEventListener('error', done, { once: true });
     });
+  }
+
+  // ---- section menu and back to top ------------------------------------------------
+  const toTopBtn = document.querySelector('.to-top');
+  if (toTopBtn) {
+    const update = () => toTopBtn.classList.toggle('is-shown', scrollY > innerHeight * 0.8);
+    addEventListener('scroll', update, { passive: true });
+    update();
+  }
+  // "#" goes to the top without leaving a "#" in the address bar.
+  document.querySelectorAll('.to-top, .sitenav-title').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }),
+  );
+  const navLinks = [...document.querySelectorAll('.sitenav-links a')];
+  if (navLinks.length && 'IntersectionObserver' in window) {
+    // Mark the section that fills the middle of the screen.
+    const byId = new Map(navLinks.map((a) => [a.hash.slice(1), a]));
+    const spy = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          navLinks.forEach((a) => a.removeAttribute('aria-current'));
+          const link = byId.get(e.target.id);
+          link.setAttribute('aria-current', 'true');
+          // On narrow screens the links scroll sideways: keep the current one in view.
+          const box = link.parentElement;
+          box.scrollTo({ left: link.offsetLeft - (box.clientWidth - link.offsetWidth) / 2, behavior: 'smooth' });
+        }),
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    byId.forEach((_, id) => document.getElementById(id) && spy.observe(document.getElementById(id)));
+  }
+
+  // Stops casual saving (right-click, drag, long-press). Screenshots still work.
+  if (F.protect) {
+    document.addEventListener('contextmenu', (e) => e.target.closest('img, video, .g-item, .lb') && e.preventDefault());
+    document.addEventListener('dragstart', (e) => e.target.closest('img') && e.preventDefault());
   }
 
   // ---- editor preview: drag to resize, click to edit -------------------------------------

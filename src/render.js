@@ -1,6 +1,7 @@
 // Server-side rendering of public pages (and the editor's live preview).
 import { version } from './config.js';
 import { esc, safeJson } from './http.js';
+import { count, LOCALES, strings } from './i18n.js';
 import { fontFaces, FONTS, fontStack, googleFontsHref, mix, readableOn } from './themes.js';
 import { downloadSize, version as wmVersion } from './watermark.js';
 
@@ -11,36 +12,35 @@ const ICONS = {
   play: '<path d="M8 5v14l11-7z"/>',
   lock: '<path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>',
   down: '<path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/>',
+  up: '<path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z"/>',
 };
 const icon = (name, cls = 'icon') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
-const MONTH = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-const DAY = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
-export function dateLabel(start, end) {
+export function dateLabel(start, end, lang = 'en') {
   const s = start ? new Date(start) : null;
   const e = end ? new Date(end) : null;
   if (!s && !e) return '';
-  if (!s || !e) return MONTH.format(s || e);
-  const a = MONTH.format(s);
-  const b = MONTH.format(e);
-  if (a === b) {
-    const month = s.toLocaleString('en', { month: 'short', timeZone: 'UTC' });
-    const [ds, de] = [s.getUTCDate(), e.getUTCDate()];
-    return ds === de ? DAY.format(s) : `${ds}–${de} ${month} ${s.getUTCFullYear()}`;
-  }
-  if (s.getUTCFullYear() === e.getUTCFullYear()) {
-    return `${s.toLocaleString('en', { month: 'short', timeZone: 'UTC' })} – ${b}`;
-  }
-  return `${a} – ${b}`;
+  const locale = LOCALES[lang] || 'en-GB';
+  const month = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  if (!s || !e) return month.format(s || e);
+  // Within one month show the days ("3–5 Jun 2026"), otherwise just the months.
+  const sameMonth = s.getUTCFullYear() === e.getUTCFullYear() && s.getUTCMonth() === e.getUTCMonth();
+  return (sameMonth ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : month).formatRange(s, e);
 }
 
-const countLabel = (n) => `${n.toLocaleString('en')} ${n === 1 ? 'photo' : 'photos'}`;
+// Set at the start of each (synchronous) render, like previewQuery below.
+let lang = 'en';
+let T = strings(lang);
+const setLang = (cfg) => {
+  lang = cfg.lang || 'en';
+  T = strings(lang);
+};
+
 
 function metaLine(album, opts) {
   const parts = [];
   if (opts.showDates && album.dateText) parts.push(esc(album.dateText));
-  if (opts.showCounts && album.count != null) parts.push(esc(countLabel(album.count)));
+  if (opts.showCounts && album.count != null) parts.push(esc(count(lang, album.count, 'photo')));
   return parts.join('<span class="dot" aria-hidden="true">·</span>');
 }
 
@@ -108,13 +108,14 @@ function themeVars(cfg) {
 function head(cfg, { title, description, image, url, noindex }) {
   const fonts = googleFontsHref([cfg.theme.heading, cfg.theme.body]);
   return `<!doctype html>
-<html lang="en">
+<html lang="${esc(cfg.lang || 'en')}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 ${description ? `<meta name="description" content="${esc(description)}">` : ''}
 <meta name="theme-color" content="${esc(cfg.theme.bg)}">
+${cfg.logo ? `<link rel="icon" href="${imgUrl(cfg.logo)}">` : ''}
 <meta name="referrer" content="same-origin">
 ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <meta property="og:type" content="website">
@@ -207,7 +208,7 @@ function hero(cfg, albums, base) {
     ${img}
     <div class="hero-shade"></div>
     <div class="hero-inner wrap">${text}</div>
-    ${size >= 90 ? `<a class="scroll-cue" href="#content" aria-label="Scroll down">${icon('down')}</a>` : ''}
+    ${size >= 90 ? `<a class="scroll-cue" href="#content" aria-label="${esc(T.scrollDown)}">${icon('down')}</a>` : ''}
   </header>`;
   }
   if (style === 'banner') {
@@ -255,13 +256,13 @@ const albumRow = (a, o) => `<a class="row" href="${esc(a.href)}">
         ${metaLine(a, o) ? `<p class="eyebrow">${metaLine(a, o)}</p>` : ''}
         <h3 class="row-title">${esc(a.title)}</h3>
         ${a.description ? `<div class="row-desc">${richText(a.description)}</div>` : ''}
-        <span class="row-cta">View album ${icon('next')}</span>
+        <span class="row-cta">${esc(T.viewAlbum)} ${icon('next')}</span>
       </div>
     </a>`;
 
-const actions = (ref, name, allowDownload, label = 'Download') => `<div class="actions">
-          <button class="btn btn-ghost" type="button" data-slideshow="${esc(ref)}">${icon('play')}<span>Slideshow</span></button>
-          ${allowDownload ? `<button class="btn btn-ghost" type="button" data-download="${esc(ref)}" data-name="${esc(name)}">${icon('download')}<span>${label}</span></button>` : ''}
+const actions = (ref, name, allowDownload, label = T.download) => `<div class="actions">
+          <button class="btn btn-ghost" type="button" data-slideshow="${esc(ref)}">${icon('play')}<span>${esc(T.slideshow)}</span></button>
+          ${allowDownload ? `<button class="btn btn-ghost" type="button" data-download="${esc(ref)}" data-name="${esc(name)}">${icon('download')}<span>${esc(label)}</span></button>` : ''}
         </div>`;
 
 const albumInline = (a, o, allowDownload) => `<section class="inline-album" id="album-${esc(a.albumId)}">
@@ -285,7 +286,7 @@ function groupAlbums(albums, block) {
       block.grouping === 'year'
         ? album.start || album.end
           ? String(new Date(album.start || album.end).getUTCFullYear())
-          : 'Undated'
+          : T.undated
         : album.section || '';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(album);
@@ -316,7 +317,7 @@ function albumsBlock(block, ctx) {
       } else inner = `<div class="grid grid-cards">${items.map((a) => (a.missing ? missingCard(a) : albumCard(a, block))).join('')}</div>`;
       const n = items.length;
       const title = group.title
-        ? `<h2 class="group-title"><span>${esc(group.title)}</span>${style !== 'inline' ? `<small>${n} ${n === 1 ? 'album' : 'albums'}</small>` : ''}</h2>`
+        ? `<h2 class="group-title"><span>${esc(group.title)}</span>${style !== 'inline' ? `<small>${esc(count(lang, n, 'album'))}</small>` : ''}</h2>`
         : '';
       return `<div class="group">${title}${inner}</div>`;
     })
@@ -378,7 +379,7 @@ function buttonBlock(block, ctx) {
   if (!block.url) {
     return ctx.preview ? `<div class="button-block align-${block.align}"><span class="btn btn-${block.style === 'outline' ? 'ghost' : 'accent'} is-placeholder">${esc(block.label || 'Button')} — add a link</span></div>` : '';
   }
-  return `<div class="button-block align-${block.align}"><a class="btn btn-${block.style === 'outline' ? 'ghost' : 'accent'} btn-lg" href="${esc(block.url)}" rel="noopener">${esc(block.label || 'Open')}</a></div>`;
+  return `<div class="button-block align-${block.align}"><a class="btn btn-${block.style === 'outline' ? 'ghost' : 'accent'} btn-lg" href="${esc(block.url)}" rel="noopener">${esc(block.label || T.open)}</a></div>`;
 }
 
 const RENDERERS = { albums: albumsBlock, photos: photosBlock, latest: latestBlock, text: textBlock, quote: quoteBlock, divider: dividerBlock, button: buttonBlock };
@@ -388,7 +389,8 @@ function blocksHtml(cfg, ctx) {
     .map((block) => {
       const inner = RENDERERS[block.type](block, ctx);
       if (!inner) return '';
-      return `<section class="block block-${block.type}" data-block="${esc(block.id)}" data-type="${block.type}"><div class="wrap">${inner}</div></section>`;
+      ctx.rendered?.add(block.id);
+      return `<section class="block block-${block.type}" id="s-${esc(block.id)}" data-block="${esc(block.id)}" data-type="${block.type}"><div class="wrap">${inner}</div></section>`;
     })
     .join('');
   if (!out && ctx.preview) {
@@ -401,14 +403,27 @@ function footer(cfg) {
   const f = cfg.footer;
   const parts = [];
   if (f.text.trim()) parts.push(`<div class="footer-text">${richText(f.text)}</div>`);
-  if (f.contactUrl) parts.push(`<a class="btn btn-accent" href="${esc(f.contactUrl)}" rel="noopener">${esc(f.contactLabel || 'Get in touch')}</a>`);
-  const powered = f.poweredBy ? `<p class="powered">Shared with <a href="https://immich.app" rel="noopener" target="_blank">Immich</a> · Folio</p>` : '';
+  if (f.contactUrl) parts.push(`<a class="btn btn-accent" href="${esc(f.contactUrl)}" rel="noopener">${esc(f.contactLabel || T.getInTouch)}</a>`);
+  const powered = f.poweredBy ? `<p class="powered">${esc(T.credit).replace('{immich}', '<a href="https://immich.app" rel="noopener" target="_blank">Immich</a>')}</p>` : '';
   if (!parts.length && !powered) return '';
   return `<footer class="site-footer wrap align-${cfg.hero.align}" data-edit="footer">${parts.join('')}${powered}</footer>`;
 }
 
+// A bar that jumps to each block with a heading. Needs two or more to be worth it.
+function sectionNav(cfg, rendered) {
+  const items = cfg.blocks.filter((b) => b.heading?.trim() && rendered.has(b.id));
+  if (!cfg.nav.menu || items.length < 2) return '';
+  return `<nav class="sitenav" aria-label="${esc(T.sections)}"><div class="wrap sitenav-inner">
+  <a class="sitenav-title" href="#">${esc(cfg.title)}</a>
+  <div class="sitenav-links">${items.map((b) => `<a href="#s-${esc(b.id)}">${esc(b.heading)}</a>`).join('')}</div>
+</div></nav>`;
+}
+
+const toTop = (cfg) => (cfg.nav.toTop ? `<a class="to-top" href="#" aria-label="${esc(T.backToTop)}">${icon('up')}</a>` : '');
+const bodyClass = (view, cfg, edit) => `view-${view}${styleClass(cfg)}${cfg.protect ? ' protect' : ''}${edit ? ' is-editing' : ''}`;
+
 function clientConfig({ base, allowDownload, page, cfg, preview, edit }) {
-  return `<script>window.FOLIO=${safeJson({ base, allowDownload, downloadSize: downloadSize(page), wm: wmVersion(page), gallery: cfg.gallery, preview: Boolean(preview), edit: Boolean(edit), hero: cfg.hero })}</script>
+  return `<script>window.FOLIO=${safeJson({ base, allowDownload, downloadSize: downloadSize(page), wm: wmVersion(page), gallery: cfg.gallery, preview: Boolean(preview), edit: Boolean(edit), hero: cfg.hero, protect: cfg.protect, locale: LOCALES[lang], t: T })}</script>
 <script src="/_folio/static/page.js?v=${version}" defer></script>`;
 }
 
@@ -416,22 +431,27 @@ function clientConfig({ base, allowDownload, page, cfg, preview, edit }) {
 
 export function renderIndex({ cfg, page, base, albums, origin, preview, edit }) {
   previewQuery = wmVersion(page) ? `?v=${wmVersion(page)}` : '';
-  const image = heroImage(cfg, albums, base);
+  setLang(cfg);
+  const image = cfg.share.image ? imgUrl(cfg.share.image) : heroImage(cfg, albums, base);
   const allowDownload = page.sharing.allowDownload;
+  const rendered = new Set();
+  const blocks = blocksHtml(cfg, { cfg, base, albums, allowDownload, preview, rendered });
   const firstText = cfg.blocks.find((b) => b.type === 'text' && b.body.trim())?.body || '';
   return `${head(cfg, {
     title: cfg.title,
-    description: cfg.subtitle || firstText.slice(0, 180),
+    description: cfg.share.text || cfg.subtitle || firstText.slice(0, 180),
     image: image && origin ? origin + image : null,
     url: origin ? `${origin}${base}` : null,
     noindex: page.sharing.noindex || preview,
   })}
-<body class="view-index${styleClass(cfg)}${edit ? ' is-editing' : ''}">
+<body class="${bodyClass('index', cfg, edit)}">
 ${hero(cfg, albums, base)}
+${sectionNav(cfg, rendered)}
 <main id="content">
-${blocksHtml(cfg, { cfg, base, albums, allowDownload, preview })}
+${blocks}
 </main>
 ${footer(cfg)}
+${toTop(cfg)}
 ${clientConfig({ base, allowDownload, page, cfg, preview, edit })}
 </body>
 </html>`;
@@ -439,6 +459,7 @@ ${clientConfig({ base, allowDownload, page, cfg, preview, edit })}
 
 export function renderAlbum({ cfg, page, base, album: meta, albums, origin, preview, edit }) {
   previewQuery = wmVersion(page) ? `?v=${wmVersion(page)}` : '';
+  setLang(cfg);
   const allowDownload = page.sharing.allowDownload;
   const ordered = orderedAlbums(cfg, albums, base);
   const i = ordered.findIndex((a) => a.albumId === meta.albumId);
@@ -453,7 +474,7 @@ export function renderAlbum({ cfg, page, base, album: meta, albums, origin, prev
     url: origin ? `${origin}${base}/a/${album.albumId}` : null,
     noindex: page.sharing.noindex || preview,
   })}
-<body class="view-album${styleClass(cfg)}${edit ? ' is-editing' : ''}">
+<body class="${bodyClass('album', cfg, edit)}">
 <nav class="topnav wrap">
   <a class="topnav-back" href="${esc(base)}">${icon('back')}<span>${esc(cfg.title)}</span></a>
   ${cfg.logo ? `<a href="${esc(base)}" class="topnav-logo">${logoHtml(cfg, 'logo-sm')}</a>` : ''}
@@ -463,8 +484,8 @@ export function renderAlbum({ cfg, page, base, album: meta, albums, origin, prev
   <h1 class="album-title">${esc(album.title)}</h1>
   ${album.description ? `<div class="album-desc">${richText(album.description)}</div>` : ''}
   <div class="actions">
-    <button class="btn btn-accent" type="button" data-slideshow="${esc(album.albumId)}">${icon('play')}<span>Slideshow</span></button>
-    ${allowDownload ? `<button class="btn btn-ghost" type="button" data-download="${esc(album.albumId)}" data-name="${esc(album.title)}">${icon('download')}<span>Download all</span></button>` : ''}
+    <button class="btn btn-accent" type="button" data-slideshow="${esc(album.albumId)}">${icon('play')}<span>${esc(T.slideshow)}</span></button>
+    ${allowDownload ? `<button class="btn btn-ghost" type="button" data-download="${esc(album.albumId)}" data-name="${esc(album.title)}">${icon('download')}<span>${esc(T.downloadAll)}</span></button>` : ''}
   </div>
 </header>
 <main class="wrap">
@@ -472,30 +493,32 @@ export function renderAlbum({ cfg, page, base, album: meta, albums, origin, prev
   ${
     prev || next
       ? `<nav class="pager">
-    ${prev ? `<a class="pager-link prev" href="${esc(prev.href)}">${icon('back')}<span><small>Previous</small>${esc(prev.title)}</span></a>` : '<span></span>'}
-    ${next ? `<a class="pager-link next" href="${esc(next.href)}"><span><small>Next</small>${esc(next.title)}</span>${icon('next')}</a>` : ''}
+    ${prev ? `<a class="pager-link prev" href="${esc(prev.href)}">${icon('back')}<span><small>${esc(T.previous)}</small>${esc(prev.title)}</span></a>` : '<span></span>'}
+    ${next ? `<a class="pager-link next" href="${esc(next.href)}"><span><small>${esc(T.next)}</small>${esc(next.title)}</span>${icon('next')}</a>` : ''}
   </nav>`
       : ''
   }
 </main>
 ${footer(cfg)}
+${toTop(cfg)}
 ${clientConfig({ base, allowDownload, page, cfg, preview, edit })}
 </body>
 </html>`;
 }
 
 export function renderLocked({ cfg, base, error }) {
+  setLang(cfg);
   return `${head(cfg, { title: cfg.title, noindex: true })}
 <body class="view-locked">
 <main class="lock">
   <form class="lock-card" method="post" action="${esc(base)}/unlock">
     ${cfg.logo ? logoHtml(cfg) : `<span class="lock-icon">${icon('lock')}</span>`}
     <h1 class="lock-title">${esc(cfg.title)}</h1>
-    <p class="lock-text">This page is password protected.</p>
-    <label class="sr-only" for="pw">Password</label>
-    <input id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
+    <p class="lock-text">${esc(T.locked)}</p>
+    <label class="sr-only" for="pw">${esc(T.password)}</label>
+    <input id="pw" name="password" type="password" placeholder="${esc(T.password)}" autocomplete="current-password" required autofocus>
     ${error ? `<p class="lock-error" role="alert">${esc(error)}</p>` : ''}
-    <button class="btn btn-accent" type="submit">View photos</button>
+    <button class="btn btn-accent" type="submit">${esc(T.viewPhotos)}</button>
   </form>
 </main>
 <script>

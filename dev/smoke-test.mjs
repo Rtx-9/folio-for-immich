@@ -215,6 +215,25 @@ check('a font used by a saved theme is kept when the page stops using it', (awai
 await api(`/themes/${savedTheme.data.theme.id}`, { method: 'DELETE' });
 check('delete your theme', !(await api('/themes')).data.themes.some((t) => t.id === savedTheme.data.theme.id));
 
+// --- language, section menu, back to top, photo protection, link preview
+check('unknown page language falls back to English', sanitizeDraft({ lang: 'xx' }).lang === 'en');
+const visitor = (await stored(page.id)).draft;
+const headed = visitor.blocks.filter((b) => ['albums', 'photos'].includes(b.type) && (b.albums?.length || b.photos?.length));
+headed.forEach((b, i) => (b.heading = `Section ${i + 1}`));
+Object.assign(visitor, { lang: 'fi', nav: { menu: true, toTop: true }, protect: true, share: { text: 'Hei kaikki', image: null } });
+await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: visitor } });
+await api(`/pages/${page.id}/publish`, { method: 'POST' });
+const fiHtml = await (await req(`/p/${page.slug}`)).text();
+check('page language sets lang and visitor text', fiHtml.includes('<html lang="fi">') && fiHtml.includes('Diaesitys') && fiHtml.includes('"locale":"fi"'));
+check('section menu links each headed block', headed.length >= 2 && headed.every((b) => fiHtml.includes(`href="#s-${b.id}"`) && fiHtml.includes(`id="s-${b.id}"`)));
+check('back-to-top button and photo protection', fiHtml.includes('class="to-top"') && /<body class="view-index[^"]* protect/.test(fiHtml));
+check('link preview uses its own description', fiHtml.includes('<meta property="og:description" content="Hei kaikki">'));
+Object.assign(visitor, { lang: 'en', nav: { menu: false, toTop: false }, protect: false });
+await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: visitor } });
+await api(`/pages/${page.id}/publish`, { method: 'POST' });
+const enHtml = await (await req(`/p/${page.slug}`)).text();
+check('all of it turns off again', !enHtml.includes('class="sitenav"') && !enHtml.includes('class="to-top"') && !/ protect[ "]/.test(enHtml.match(/<body[^>]*>/)[0]));
+
 // --- downloads off
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: false } } });
 check('original blocked when downloads are off', (await status(`/p/${page.slug}/m/${mine[0].id}/${assetId}/original`)) === 403);

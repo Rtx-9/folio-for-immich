@@ -1,5 +1,6 @@
 // Theme presets, fonts, templates, the page config schema and its sanitizer.
 import crypto from 'node:crypto';
+import { LANGS } from './i18n.js';
 
 export const FONTS = {
   // sans
@@ -126,6 +127,7 @@ export const OPTIONS = {
   buttonShape: ['auto', 'square', 'rounded', 'pill'],
   linkStyle: ['accent', 'text'],
   motion: ['off', 'subtle', 'lively'],
+  lang: Object.keys(LANGS),
 };
 
 const blockId = () => crypto.randomBytes(8).toString('hex');
@@ -249,6 +251,10 @@ export function defaultDraft(title = 'Untitled page', presetId, templateId = 'de
     layout: { width: 'normal' },
     gallery: { style: 'justified', density: 'normal' },
     footer: { text: '', contactLabel: '', contactUrl: '', poweredBy: true },
+    lang: 'en',
+    nav: { menu: false, toTop: true },
+    protect: false,
+    share: { text: '', image: null },
   };
 }
 
@@ -381,6 +387,8 @@ export function sanitizeDraft(input = {}) {
   const h = input.hero || {};
   const g = input.gallery || {};
   const f = input.footer || {};
+  const n = input.nav || {};
+  const sh = input.share || {};
   const rawBlocks = Array.isArray(input.blocks) ? input.blocks : input.version === 2 ? [] : migrateV1(input);
   const ids = new Set();
   const blocks = rawBlocks
@@ -442,6 +450,11 @@ export function sanitizeDraft(input = {}) {
       contactUrl: safeUrl(f.contactUrl),
       poweredBy: flag(f.poweredBy, true),
     },
+    lang: pick(input.lang, OPTIONS.lang, 'en'),
+    // Older pages had neither: keep them as they were.
+    nav: { menu: flag(n.menu, false), toTop: flag(n.toTop, false) },
+    protect: flag(input.protect, false),
+    share: { text: str(sh.text, 300), image: image(sh.image) },
   };
 }
 
