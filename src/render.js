@@ -329,6 +329,21 @@ function photosBlock(block, ctx) {
     <script type="application/json" id="photos-${esc(block.id)}">${safeJson(data)}</script>`;
 }
 
+// Photos are fetched on demand (like an inline album), so new uploads show up by themselves.
+function latestBlock(block, ctx) {
+  if (!block.albumId) return ctx.preview ? `${heading(block.heading)}${placeholder('Latest photos', 'Choose an album for this block in the editor.')}` : '';
+  const name = block.heading || ctx.cfg.title;
+  const head =
+    block.heading || block.text
+      ? `<div class="inline-head">
+        <div>${heading(block.heading)}${block.text ? `<div class="inline-desc">${richText(block.text)}</div>` : ''}</div>
+        ${actions(block.id, name, ctx.allowDownload)}
+      </div>`
+      : '';
+  return `${head}
+    <div class="gallery" data-album="${esc(block.id)}" data-style="${block.style}" data-density="${block.density}" data-row="${block.rowHeight}" data-cols="${block.columns}" data-count="${block.count}"></div>`;
+}
+
 function textBlock(block, ctx) {
   if (!block.heading && !block.body.trim()) return ctx.preview ? placeholder('Text', 'Write a heading or some text in the editor.') : '';
   return `<div class="text-block align-${block.align} size-${block.size}">
@@ -355,7 +370,7 @@ function buttonBlock(block, ctx) {
   return `<div class="button-block align-${block.align}"><a class="btn btn-${block.style === 'outline' ? 'ghost' : 'accent'} btn-lg" href="${esc(block.url)}" rel="noopener">${esc(block.label || 'Open')}</a></div>`;
 }
 
-const RENDERERS = { albums: albumsBlock, photos: photosBlock, text: textBlock, quote: quoteBlock, divider: dividerBlock, button: buttonBlock };
+const RENDERERS = { albums: albumsBlock, photos: photosBlock, latest: latestBlock, text: textBlock, quote: quoteBlock, divider: dividerBlock, button: buttonBlock };
 
 function blocksHtml(cfg, ctx) {
   const out = cfg.blocks

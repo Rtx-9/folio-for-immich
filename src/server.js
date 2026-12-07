@@ -46,7 +46,7 @@ import * as proxy from './proxy.js';
 import { writeZip } from './zip.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
 import { load, pages, randomId, save, themes, uploadsDir } from './store.js';
-import { albumEntries, FONTS, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, TEMPLATES } from './themes.js';
+import { albumEntries, FONTS, latestBlocks, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, TEMPLATES } from './themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC = path.join(ROOT, 'public');
@@ -129,8 +129,16 @@ async function* webPhotos(ids, key) {
 
 async function site(req, res, { page, cfg, base, rest, preview, edit }) {
   const blocks = new Map(photoBlocks(cfg).map((b) => [b.id, b]));
+  const latest = new Map(latestBlocks(cfg).map((b) => [b.id, b]));
   const albumIds = new Set(albumEntries(cfg).map((a) => a.albumId));
-  const allowed = (ref) => (albumIds.has(ref) || blocks.has(ref)) && page.links[ref];
+  const linkOf = (ref) => page.links[latest.get(ref)?.albumId || ref];
+  const allowed = (ref) => (albumIds.has(ref) || blocks.has(ref) || latest.has(ref)) && linkOf(ref);
+  // Album photos, newest first. Short cache in the editor preview so new uploads show quickly.
+  const newestFirst = (albumId, key) => cached(`assets:${key}:desc`, preview ? 10_000 : 60_000, () => immich.albumAssets(albumId, { key }, 'desc'));
+  const newest = async (ref) => {
+    const b = latest.get(ref);
+    return (await newestFirst(b.albumId, linkOf(ref).key)).slice(0, b.count);
+  };
   const host = origin(req, config.publicUrl);
   let m;
 
@@ -153,6 +161,7 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
   }
 
   if ((m = rest.match(/^\/api\/album\/([0-9a-f-]+)$/i))) {
+    if (latest.has(m[1]) && allowed(m[1])) return sendJson(res, 200, { assets: await newest(m[1]) });
     if (!albumIds.has(m[1]) || !page.links[m[1]]) throw new HttpError(404, 'Album not found');
     const { key } = page.links[m[1]];
     const album = await cached(`album:${key}`, 60_000, () => immich.getAlbum(m[1], { key }));
@@ -163,7 +172,9 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
   if ((m = rest.match(/^\/m\/([0-9a-f-]+)\/([0-9a-f-]+)\/(thumbnail|preview|original|video)$/i))) {
     const [, ref, assetId, size] = m;
     if (!allowed(ref) || !UUID.test(assetId)) throw new HttpError(404, 'Not found');
-    const { key } = page.links[ref];
+    // The album link reaches every photo in the album; this block may only show its newest few.
+    if (latest.has(ref) && !(await newest(ref)).some((a) => a.id === assetId)) throw new HttpError(404, 'Not found');
+    const { key } = linkOf(ref);
     const cache = 'private, max-age=604800';
     if (size === 'original') {
       if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
@@ -178,12 +189,13 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     const [, ref, part] = m;
     if (!allowed(ref)) throw new HttpError(404, 'Not found');
     if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
-    const { key } = page.links[ref];
-    const block = blocks.get(ref);
+    const { key } = linkOf(ref);
+    const block = blocks.get(ref) || latest.get(ref);
+    const picked = latest.has(ref) ? await newest(ref) : block?.photos;
     const zipTitle = async () => (block ? block.heading || cfg.title : (await resolveAlbums(page, cfg, base)).get(ref)?.title);
     if (part === 'web') {
       let ids;
-      if (block) ids = block.photos.filter((p) => !p.video).map((p) => p.id);
+      if (block) ids = picked.filter((p) => !p.video).map((p) => p.id);
       else {
         const album = await cached(`album:${key}`, 60_000, () => immich.getAlbum(ref, { key }));
         const assets = await cached(`assets:${key}:${album.order}`, 60_000, () => immich.albumAssets(ref, { key }, album.order));
@@ -194,7 +206,7 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
       return;
     }
     if (page.sharing.downloadSize === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
-    const body = block ? { assetIds: block.photos.map((p) => p.id) } : { albumId: ref };
+    const body = block ? { assetIds: picked.map((p) => p.id) } : { albumId: ref };
     const info = await cached(`dl:${key}:${block ? body.assetIds.join() : ''}`, 10 * 60_000, () => immich.api('POST', '/download/info', { key, body }));
     const archives = info?.archives || [];
     if (part === undefined) {

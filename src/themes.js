@@ -87,7 +87,7 @@ export const OPTIONS = {
   density: ['tight', 'normal', 'airy'],
   headingCase: ['normal', 'upper'],
   headingWeight: ['regular', 'bold'],
-  blockTypes: ['albums', 'photos', 'text', 'quote', 'divider', 'button'],
+  blockTypes: ['albums', 'photos', 'latest', 'text', 'quote', 'divider', 'button'],
   textSize: ['normal', 'large'],
   dividerStyle: ['line', 'ornament', 'space'],
   dividerSize: ['s', 'm', 'l'],
@@ -107,6 +107,7 @@ export function newBlock(type, extra = {}) {
   const defaults = {
     albums: { heading: '', albums: [], albumStyle: 'cards', columns: 3, grouping: 'none', sort: 'custom', showCounts: true, showDates: true },
     photos: { heading: '', text: '', photos: [], style: 'justified', density: 'normal', rowHeight: 280, columns: 3 },
+    latest: { heading: 'Latest photos', text: '', albumId: '', count: 12, style: 'justified', density: 'normal', rowHeight: 280, columns: 3 },
     text: { heading: '', body: '', align: 'left', size: 'normal' },
     quote: { text: '', author: '', align: 'center' },
     divider: { style: 'line', size: 'm' },
@@ -307,6 +308,18 @@ export function sanitizeBlock(b) {
         rowHeight: num(b.rowHeight, 140, 560, d.rowHeight),
         columns: num(b.columns, 2, 5, d.columns),
       };
+    case 'latest':
+      return {
+        ...out,
+        heading: str(b.heading, 160),
+        text: str(b.text, 2000),
+        albumId: typeof b.albumId === 'string' && UUID.test(b.albumId) ? b.albumId : '',
+        count: num(b.count, 1, 100, d.count),
+        style: pick(b.style, OPTIONS.photoStyle, d.style),
+        density: pick(b.density, OPTIONS.density, d.density),
+        rowHeight: num(b.rowHeight, 140, 560, d.rowHeight),
+        columns: num(b.columns, 2, 5, d.columns),
+      };
     case 'text':
       return { ...out, heading: str(b.heading, 200), body: str(b.body, 6000), align: pick(b.align, OPTIONS.align, 'left'), size: pick(b.size, OPTIONS.textSize, 'normal') };
     case 'quote':
@@ -404,6 +417,8 @@ export function sanitizeDraft(input = {}) {
 // Helpers used across server and renderer.
 export const albumEntries = (cfg) => cfg.blocks.filter((b) => b.type === 'albums').flatMap((b) => b.albums);
 export const photoBlocks = (cfg) => cfg.blocks.filter((b) => b.type === 'photos');
+// Latest-photos blocks share their album's link, but only ever show its newest photos.
+export const latestBlocks = (cfg) => cfg.blocks.filter((b) => b.type === 'latest' && b.albumId);
 
 // ---- color helpers -------------------------------------------------------
 

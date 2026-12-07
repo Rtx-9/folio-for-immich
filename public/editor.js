@@ -1341,6 +1341,7 @@ function imageField(kind) {
 const BLOCKS = {
   albums: { label: 'Albums', icon: 'albums', desc: 'Album cards, tiles, or every photo inline' },
   photos: { label: 'Photos', icon: 'image', desc: 'Hand-picked photos from your library' },
+  latest: { label: 'Latest photos', icon: 'image', desc: 'The newest photos of an album, updated by itself' },
   text: { label: 'Text', icon: 'text', desc: 'A heading and some paragraphs' },
   quote: { label: 'Quote', icon: 'quote', desc: 'A big quote with an author' },
   divider: { label: 'Divider', icon: 'divider', desc: 'A line, an ornament, or empty space' },
@@ -1352,6 +1353,7 @@ function blankBlock(type) {
   return {
     albums: { ...base, heading: '', albums: [], albumStyle: 'cards', columns: 3, grouping: 'none', sort: 'custom', showCounts: true, showDates: true },
     photos: { ...base, heading: '', text: '', photos: [], style: 'justified', density: 'normal', rowHeight: 280, columns: 3 },
+    latest: { ...base, heading: 'Latest photos', text: '', albumId: '', count: 12, style: 'justified', density: 'normal', rowHeight: 280, columns: 3 },
     text: { ...base, heading: '', body: '', align: 'left', size: 'normal' },
     quote: { ...base, text: '', author: '', align: 'center' },
     divider: { ...base, style: 'line', size: 'm' },
@@ -1366,6 +1368,8 @@ function blockSummary(b) {
       return [b.heading, plural(b.albums.length, 'album')].filter(Boolean).join(' · ');
     case 'photos':
       return [b.heading, plural(b.photos.length, 'photo')].filter(Boolean).join(' · ');
+    case 'latest':
+      return b.albumId ? `Newest ${b.count} from ${albumInfo(b.albumId)?.name || 'an album'}` : 'No album yet';
     case 'text':
       return snip(b.heading || b.body || 'Empty');
     case 'quote':
@@ -1494,6 +1498,7 @@ function contentTab() {
                       requestAnimationFrame(() => refs.body.querySelector(`[data-card="${block.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
                       if (type === 'albums') albumPicker(block);
                       if (type === 'photos') addPhotos(block);
+                      if (type === 'latest') albumPicker(block, { onPick: (a) => ((block.albumId = a.id), changed({ rerender: true })) });
                     },
                   },
                   h('span', { class: 'block-icon' }, icon(info.icon)),
@@ -1608,7 +1613,7 @@ const PHOTO_STYLES = [
   { value: 'carousel', label: 'Carousel', svg: '<rect class="a" x="-6" y="10" width="26" height="26" rx="2"/><rect class="a" x="23" y="10" width="34" height="26" rx="2"/><rect class="a" x="60" y="10" width="26" height="26" rx="2"/><circle class="c" cx="62" cy="44" r="2"/><circle class="b" cx="70" cy="44" r="2"/>' },
 ];
 
-const BLOCK_EDITORS = { albums: albumsEditor, photos: photosEditor, text: textEditor, quote: quoteEditor, divider: dividerEditor, button: buttonEditor };
+const BLOCK_EDITORS = { albums: albumsEditor, photos: photosEditor, latest: latestEditor, text: textEditor, quote: quoteEditor, divider: dividerEditor, button: buttonEditor };
 
 function albumsEditor(block, bi) {
   const p = `blocks.${bi}`;
@@ -1827,6 +1832,32 @@ function photosEditor(block, bi) {
   ];
 }
 
+function latestEditor(block, bi) {
+  const p = `blocks.${bi}`;
+  const album = albumInfo(block.albumId);
+  const pick = () => albumPicker(block, { onPick: (a) => ((block.albumId = a.id), changed({ rerender: true })) });
+  const showRow = ['justified', 'carousel'].includes(block.style);
+  const showCols = ['masonry', 'grid'].includes(block.style);
+  if (block.albumId && !album) loadAlbums().then(() => albumInfo(block.albumId) && renderPanel());
+  return [
+    field('Heading', textInput(`${p}.heading`, { placeholder: 'Optional, e.g. Latest from the shoot', maxlength: 160, label: 'Heading' })),
+    field('Text', textInput(`${p}.text`, { multiline: true, rows: 2, placeholder: 'Optional', maxlength: 2000, label: 'Text' })),
+    field(
+      'Album',
+      h('button', { type: 'button', class: 'btn btn-outline', onclick: pick }, icon('albums'), block.albumId ? album?.name || 'Album' : 'Choose an album'),
+      { hint: 'New photos you add to this album show up here by themselves, within a minute.' },
+    ),
+    block.albumId && !state.page.linked.includes(block.albumId)
+      ? h('div', { class: 'notice notice-warn' }, icon('warning'), h('div', {}, h('p', {}, 'This album couldn’t be shared yet.'), h('button', { class: 'linklike', onclick: () => repairRef(block.albumId) }, 'Try again')))
+      : null,
+    field('How many', range(`${p}.count`, 1, 100, 1, (v) => `${v} newest`)),
+    field('Layout', choices(`${p}.style`, PHOTO_STYLES, { rerender: true })),
+    showRow ? field('Photo height', range(`${p}.rowHeight`, 140, 560, 10, (v) => `${v}px`)) : null,
+    showCols ? field('Columns', seg(`${p}.columns`, [2, 3, 4, 5].map((n) => ({ value: n, label: String(n) })))) : null,
+    block.style !== 'stack' ? field('Spacing', seg(`${p}.density`, [{ value: 'tight', label: 'Tight' }, { value: 'normal', label: 'Normal' }, { value: 'airy', label: 'Airy' }])) : null,
+  ];
+}
+
 function addPhotos(block) {
   photoPicker({
     title: 'Add photos',
@@ -1945,9 +1976,10 @@ function buttonEditor(block, bi) {
 
 // ---- pickers ---------------------------------------------------------------------------------
 
-function albumPicker(block) {
+// With onPick, choose one album (for a Latest photos block) instead of adding several.
+function albumPicker(block, { onPick } = {}) {
   const selected = new Set();
-  const existing = new Set(block.albums.map((a) => a.albumId));
+  const existing = new Set(onPick ? [] : block.albums.map((a) => a.albumId));
   const grid = h('div', { class: 'album-grid' });
   const search = h('input', { class: 'input', placeholder: 'Search albums', 'aria-label': 'Search albums' });
   const counter = h('span', { class: 'grow' });
@@ -1973,12 +2005,16 @@ function albumPicker(block) {
                 disabled: added,
                 'aria-pressed': String(selected.has(a.id)),
                 onclick: () => {
+                  if (onPick) {
+                    m.close();
+                    return onPick(a);
+                  }
                   selected.has(a.id) ? selected.delete(a.id) : selected.add(a.id);
                   btn.setAttribute('aria-pressed', String(selected.has(a.id)));
                   update();
                 },
               },
-              h('span', { class: 'cover' }, a.thumb ? h('img', { src: thumbUrl(a.thumb), alt: '', loading: 'lazy' }) : null, h('span', { class: 'check' }, icon('check'))),
+              h('span', { class: 'cover' }, a.thumb ? h('img', { src: thumbUrl(a.thumb), alt: '', loading: 'lazy' }) : null, onPick ? null : h('span', { class: 'check' }, icon('check'))),
               h('b', {}, a.name || 'Untitled'),
               h('small', {}, added ? 'Already in this block' : [fmtCount(a.count), a.dateText, a.owned ? '' : `shared by ${a.ownerName || 'someone'}`].filter(Boolean).join(' · ')),
             );
@@ -1995,7 +2031,7 @@ function albumPicker(block) {
   });
 
   const body = h('div', {}, h('div', { class: 'search' }, icon('search'), search), h('div', { class: 'loading' }, h('div', { class: 'spinner' })));
-  const m = modal({ title: 'Add albums', wide: true, body, foot: [counter, h('button', { class: 'btn btn-ghost', onclick: () => m.close() }, 'Cancel'), add] });
+  const m = modal({ title: onPick ? 'Choose an album' : 'Add albums', wide: true, body, foot: onPick ? [h('button', { class: 'btn btn-ghost', onclick: () => m.close() }, 'Cancel')] : [counter, h('button', { class: 'btn btn-ghost', onclick: () => m.close() }, 'Cancel'), add] });
   loadAlbums(true)
     .then(() => {
       body.lastChild.replaceWith(grid);

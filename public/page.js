@@ -61,7 +61,7 @@
 
   // ---- galleries ----------------------------------------------------------------
   function settingsFor(gallery) {
-    if (gallery.dataset.photos) {
+    if (gallery.dataset.style) {
       const d = gallery.dataset;
       return { style: d.style, density: d.density, row: Number(d.row) || 280, cols: Number(d.cols) || 3 };
     }
@@ -557,7 +557,7 @@
     const post = (msg) => window.parent.postMessage({ source: 'folio-preview', ...msg }, location.origin);
     const root = document.documentElement;
     const hero = F.hero;
-    const LABELS = { albums: 'Albums', photos: 'Photos', text: 'Text', quote: 'Quote', divider: 'Divider', button: 'Button', header: 'Header', footer: 'Footer' };
+    const LABELS = { albums: 'Albums', photos: 'Photos', latest: 'Latest photos', text: 'Text', quote: 'Quote', divider: 'Divider', button: 'Button', header: 'Header', footer: 'Footer' };
 
     // "Edit" chips on blocks, the header and the footer.
     document.querySelectorAll('[data-block], [data-edit]').forEach((el) => {

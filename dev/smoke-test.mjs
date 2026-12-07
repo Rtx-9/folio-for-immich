@@ -135,6 +135,23 @@ await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownlo
 check('downloads off refuses web zips too', (await status(`/p/${page.slug}/dl/${photosBlock.id}/web`)) === 403);
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: true, downloadSize: 'original' } } });
 
+// --- latest photos block: newest N of an album, nothing older
+const odd = sanitizeDraft({ blocks: [{ type: 'latest', albumId: '../x', count: 500 }] }).blocks[0];
+check('latest block refuses bad album ids and huge counts', odd.albumId === '' && odd.count === 100, JSON.stringify(odd));
+const withLatest = (await api(`/pages/${page.id}`)).data.page.draft;
+withLatest.blocks.push({ id: 'abcdef0123456789', type: 'latest', heading: 'Latest', albumId: mine[1].id, count: 3 });
+await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: withLatest } });
+await api(`/pages/${page.id}/publish`, { method: 'POST' });
+const latestList = await (await req(`/p/${page.slug}/api/album/abcdef0123456789`)).json();
+const dates = latestList.assets?.map((a) => Date.parse(a.date)) || [];
+check('latest block lists the newest 3, newest first', dates.length === 3 && dates.every((d, i) => !i || dates[i - 1] >= d), JSON.stringify(latestList).slice(0, 200));
+check('latest block photo streams', (await status(`/p/${page.slug}/m/abcdef0123456789/${latestList.assets[0].id}/thumbnail`)) === 200);
+const fullAlbum = await (await api(`/albums/${mine[1].id}/assets`).catch(() => ({}))).data;
+const older = (fullAlbum?.assets || []).find((a) => !latestList.assets.some((l) => l.id === a.id));
+if (older) check('older album photo is refused through the latest block', (await status(`/p/${page.slug}/m/abcdef0123456789/${older.id}/thumbnail`)) === 404);
+check('latest block does not open the whole album', (await status(`/p/${page.slug}/api/album/${mine[1].id}`)) === 404);
+check('latest block zip has only the newest', (await (await req(`/p/${page.slug}/dl/abcdef0123456789`)).json()).parts?.[0]?.count === 3);
+
 // Removing a photo from the draft must not break the live page until publish.
 const live2 = (await api(`/pages/${page.id}`)).data.page.draft;
 live2.blocks.find((b) => b.id === photosBlock.id).photos.shift();

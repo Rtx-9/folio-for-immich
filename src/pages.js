@@ -10,7 +10,7 @@ import path from 'node:path';
 import { HttpError } from './http.js';
 import * as immich from './immich.js';
 import { pages, randomId, save, themes, uploadsDir } from './store.js';
-import { albumEntries, defaultDraft, photoBlocks } from './themes.js';
+import { albumEntries, defaultDraft, latestBlocks, photoBlocks } from './themes.js';
 
 const RESERVED = new Set(['new', 'api', 'admin', 'login', 'static', 'folio']);
 
@@ -119,6 +119,7 @@ function wantedLinks(page) {
   const blocks = new Map();
   for (const cfg of configs(page)) {
     for (const a of albumEntries(cfg)) albums.add(a.albumId);
+    for (const b of latestBlocks(cfg)) albums.add(b.albumId);
     for (const b of photoBlocks(cfg)) {
       const set = blocks.get(b.id) || new Set();
       for (const p of b.photos) set.add(p.id);
