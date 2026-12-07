@@ -1936,3 +1936,7 @@ img {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.hint-error {
+  color: var(--danger);
+}

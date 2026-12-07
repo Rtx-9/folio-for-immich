@@ -44,8 +44,9 @@ import {
 } from './pages.js';
 import * as proxy from './proxy.js';
 import { writeZip } from './zip.js';
+import { cleanSettings, notify, send as sendNotification } from './notify.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
-import { load, pages, randomId, save, themes, uploadsDir } from './store.js';
+import { load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
 import { albumEntries, FONTS, latestBlocks, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, TEMPLATES } from './themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,6 +149,7 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     if (!preview) {
       page.views = (page.views || 0) + 1;
       save();
+      notify(page, req, 'open', `Someone opened “${cfg.title}”.`);
     }
     return sendHtml(res, 200, renderIndex({ cfg, page, base, albums, origin: host, preview, edit }));
   }
@@ -179,7 +181,12 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     if (size === 'original') {
       if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
       if (page.sharing.downloadSize === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
+      if (!preview) notify(page, req, 'download', `Someone is downloading photos from “${cfg.title}”.`, 'photo');
       return immich.pipe(req, res, `/assets/${assetId}/original`, { key, cache });
+    }
+    // Web-size downloads are the preview image with ?dl=1, so viewing photos doesn't notify.
+    if (size === 'preview' && !preview && req.url.includes('?dl=1') && page.sharing.allowDownload) {
+      notify(page, req, 'download', `Someone is downloading photos from “${cfg.title}”.`, 'photo');
     }
     if (size === 'video') return immich.pipe(req, res, `/assets/${assetId}/video/playback`, { key, cache });
     return immich.pipe(req, res, `/assets/${assetId}/thumbnail`, { key, query: { size }, cache });
@@ -193,6 +200,9 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     const block = blocks.get(ref) || latest.get(ref);
     const picked = latest.has(ref) ? await newest(ref) : block?.photos;
     const zipTitle = async () => (block ? block.heading || cfg.title : (await resolveAlbums(page, cfg, base)).get(ref)?.title);
+    if (!preview && (part === '0' || part === 'web')) {
+      notify(page, req, 'download', `Someone downloaded “${(await zipTitle()) || cfg.title}”${part === 'web' ? ' (web size)' : ''}.`, `${ref}:${part}`);
+    }
     if (part === 'web') {
       let ids;
       if (block) ids = picked.filter((p) => !p.video).map((p) => p.id);
@@ -322,6 +332,24 @@ async function editorApi(req, res, url) {
   const auth = await requireAuth(req);
   const { user } = auth;
 
+
+  // Notifications (one setting per person, for all their pages).
+  if (p === '/settings' && method === 'GET') return sendJson(res, 200, { notify: settings.get(user.id) });
+  if (p === '/settings' && method === 'PUT') {
+    const clean = cleanSettings((await readJson(req)).notify);
+    if (clean.error) throw new HttpError(400, clean.error);
+    return sendJson(res, 200, { notify: settings.set(user.id, clean) });
+  }
+  if (p === '/settings/test' && method === 'POST') {
+    const { url } = settings.get(user.id);
+    if (!url) throw new HttpError(400, 'Add a notification address first.');
+    try {
+      await sendNotification(url, 'Folio', 'Notifications work. You’ll hear from Folio when someone opens or downloads from your pages.');
+    } catch (err) {
+      throw new HttpError(502, err.name === 'TimeoutError' ? 'The notification service didn’t answer.' : err.message);
+    }
+    return sendJson(res, 200, { ok: true });
+  }
 
   // Your own saved themes.
   if (p === '/themes' && method === 'GET') return sendJson(res, 200, { themes: themes.list(user.id) });

@@ -2295,6 +2295,64 @@ function designTab() {
 
 // ---- sharing tab ------------------------------------------------------------------------------
 
+// One notification address per person, shown on every page's Sharing tab.
+function notificationsSection() {
+  if (!state.notify) {
+    api('/settings')
+      .then((d) => {
+        state.notify = d.notify;
+        if (state.tab === 'sharing') renderPanel();
+      })
+      .catch((err) => toast(err.message, { error: true }));
+    return section('Notifications', null, h('div', { class: 'loading' }, h('div', { class: 'spinner' })));
+  }
+  const n = state.notify;
+  const url = h('input', { class: 'input', type: 'url', value: n.url || '', placeholder: 'https://ntfy.sh/your-long-random-topic', 'aria-label': 'Notification address', spellcheck: 'false' });
+  const error = h('p', { class: 'hint hint-error', hidden: true });
+  const store = async (patch, message) => {
+    try {
+      state.notify = (await api('/settings', { method: 'PUT', body: { notify: { ...state.notify, ...patch } } })).notify;
+      error.hidden = true;
+      toast(message);
+      renderPanel();
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    }
+  };
+  url.addEventListener('change', () => store({ url: url.value }, url.value.trim() ? 'Notification address saved' : 'Notifications off'));
+  const test = h('button', { type: 'button', class: 'btn btn-outline btn-sm', disabled: !n.url }, 'Send a test');
+  test.addEventListener('click', async () => {
+    test.disabled = true;
+    test.textContent = 'Sending…';
+    try {
+      await api('/settings/test', { method: 'POST' });
+      toast('Test sent. Check your phone.');
+    } catch (err) {
+      toast(err.message, { error: true });
+    } finally {
+      test.disabled = false;
+      test.textContent = 'Send a test';
+    }
+  });
+  return section(
+    'Notifications',
+    'Get a message when someone opens one of your pages or downloads from it. This applies to all your pages.',
+    field('Send to', h('div', { style: { display: 'flex', gap: '8px' } }, url, test), {
+      hint: 'An ntfy topic (ntfy.sh or your own server), a Discord webhook, or a Telegram bot link with ?chat_id=. Anyone who knows an ntfy topic can read it, so use a long, random one.',
+    }),
+    error,
+    n.url
+      ? h(
+          'div',
+          {},
+          toggle(n.opens, 'When the page is opened', 'Once per visitor every 30 minutes', { onChange: (v) => store({ opens: v }, 'Saved') }),
+          toggle(n.downloads, 'When someone downloads', 'ZIPs and single photos', { onChange: (v) => store({ downloads: v }, 'Saved') }),
+        )
+      : null,
+  );
+}
+
 function sharingTab() {
   const p = state.page;
   const slugInput = h('input', { value: p.slug, 'aria-label': 'Page address', spellcheck: 'false', maxlength: 60 });
@@ -2417,6 +2475,7 @@ function sharingTab() {
         toggle(p.sharing.noindex, 'Hide from search engines', 'Asks Google & co. not to list this page', { onChange: (v) => patchPage({ sharing: { noindex: v } }) }),
       ),
     ),
+    notificationsSection(),
     section(
       'How sharing works',
       null,

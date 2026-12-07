@@ -227,6 +227,37 @@ check('slug collisions are refused', (await api(`/pages/${other.data.page.id}`, 
 const preview = await (await req(`/_folio/preview/${page.id}?edit=1`, { headers: AUTH })).text();
 check('preview edit mode is flagged', preview.includes('is-editing') && preview.includes('"edit":true'));
 
+// --- notifications (the mock Immich captures what would go to ntfy)
+const MOCK = process.env.IMMICH_URL || 'http://localhost:2283';
+const inbox = async () => {
+  await new Promise((r) => setTimeout(r, 300));
+  return (await (await fetch(`${MOCK}/_capture`)).json()).map((c) => c.body);
+};
+const setNotify = (notify) => api('/settings', { method: 'PUT', body: { notify } });
+check('notification address must be http(s)', (await setNotify({ url: 'ftp://example.com/x' })).status === 400);
+check('notification address saved', (await setNotify({ url: `${MOCK}/_capture/folio-smoke` })).data?.notify?.opens === true);
+const before = (await inbox()).length;
+check('test notification sends', (await api('/settings/test', { method: 'POST' })).status === 200);
+let got = (await inbox()).slice(before);
+check('ntfy gets topic, title and message as JSON', got[0]?.topic === 'folio-smoke' && got[0]?.title === 'Folio' && /work/.test(got[0]?.message), JSON.stringify(got));
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: true } } });
+const mark = (await inbox()).length;
+await req(`/p/${page.slug}`);
+await req(`/p/${page.slug}`);
+await req(`/_folio/preview/${page.id}`, { headers: AUTH });
+got = (await inbox()).slice(mark);
+check('opening the page notifies once, previews never', got.length === 1 && /opened/.test(got[0].message), JSON.stringify(got));
+await req(`/p/${page.slug}/m/${photosBlock.id}/${picked[1].id}/preview`);
+check('viewing photos does not notify', (await inbox()).length === mark + 1);
+await req(`/p/${page.slug}/dl/${mine[0].id}/0`);
+await req(`/p/${page.slug}/m/${photosBlock.id}/${picked[1].id}/preview?dl=1`);
+got = (await inbox()).slice(mark + 1);
+check('downloads notify', got.length === 2 && got.every((g) => /download/.test(g.message)), JSON.stringify(got));
+await setNotify({ url: `${MOCK}/_capture/folio-smoke`, downloads: false });
+await req(`/p/${page.slug}/dl/${mine[0].id}/web`);
+check('download notifications can be turned off', (await inbox()).length === mark + 3);
+await setNotify({ url: '' });
+
 // --- cleanup
 check('delete page', (await api(`/pages/${page.id}`, { method: 'DELETE' })).status === 200);
 await api(`/pages/${other.data.page.id}`, { method: 'DELETE' });

@@ -302,7 +302,7 @@
           e.stopPropagation(); // the page-wide click handler would close the menu again
           const asset = assets[index];
           const items = [[media(ref, asset.id, 'original'), 'Original', 'Full quality']];
-          if (!asset.video) items.unshift([media(ref, asset.id, 'preview'), 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
+          if (!asset.video) items.unshift([`${media(ref, asset.id, 'preview')}?dl=1`, 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
           menu(dlBtn, items, root);
         }
         else if (e.target === stage) close();
@@ -341,7 +341,7 @@
       countEl.textContent = `${index + 1} / ${assets.length}`;
       infoEl.innerHTML = [asset.caption ? `<b>${text(asset.caption)}</b>` : '', text(longDate(asset.date))].filter(Boolean).join(' · ');
       if (dlBtn) {
-        dlBtn.href = media(ref, asset.id, F.downloadSize === 'web' && !asset.video ? 'preview' : 'original');
+        dlBtn.href = F.downloadSize === 'web' ? `${media(ref, asset.id, 'preview')}?dl=1` : media(ref, asset.id, 'original');
         // Immich names the original; the preview needs a name or the browser saves "preview".
         dlBtn.download = F.downloadSize === 'web' ? `photo-${index + 1}.jpg` : '';
         dlBtn.hidden = F.downloadSize === 'web' && asset.video;

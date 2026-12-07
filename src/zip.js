@@ -1,6 +1,5 @@
 // Streams a ZIP with no compression (photos are already compressed).
 // shortcut: no ZIP64, so at most 65535 files and 4 GB; web-size photos stay far below that.
-import { once } from 'node:events';
 import { crc32 } from 'node:zlib';
 
 function dosDateTime(d = new Date()) {
@@ -14,8 +13,18 @@ export async function writeZip(res, entries) {
   const { time, date } = dosDateTime();
   const central = [];
   let offset = 0;
+  const drained = () =>
+    new Promise((resolve) => {
+      const done = () => {
+        res.off('drain', done);
+        res.off('close', done);
+        resolve();
+      };
+      res.on('drain', done);
+      res.on('close', done);
+    });
   const write = async (buf) => {
-    if (!res.write(buf)) await Promise.race([once(res, 'drain'), once(res, 'close')]);
+    if (!res.write(buf)) await drained();
     return !res.destroyed;
   };
 

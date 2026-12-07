@@ -7,6 +7,7 @@
 //   open http://localhost:2284/auth/login and click "Sign in"
 import crypto from 'node:crypto';
 import http from 'node:http';
+const captured = [];
 
 const PORT = Number(process.env.MOCK_PORT) || 2283;
 const SESSION = 'mock-session-token';
@@ -179,10 +180,16 @@ ${navItem('/albums', 'Albums', 'M19 2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4l3 3 3-3
 
 http
   .createServer(async (req, res) => {
-    const url = new URL(req.url, `http://localhost:${PORT}`);
+        const url = new URL(req.url, `http://localhost:${PORT}`);
     const p = url.pathname;
     let m;
     try {
+      // Stands in for ntfy / Discord / Telegram in the smoke test.
+      if (p.startsWith('/_capture')) {
+        if (req.method === 'GET') return json(res, 200, captured);
+        captured.push({ path: p, body: await readBody(req) });
+        return json(res, 200, {});
+      }
       if (p === '/api/users/me') return authed(req) ? json(res, 200, me) : json(res, 401, { message: 'Authentication required' });
 
       if (p === '/api/albums' && req.method === 'GET') {

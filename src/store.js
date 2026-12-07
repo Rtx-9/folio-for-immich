@@ -32,6 +32,7 @@ export function load() {
     flush();
   }
   db.themes ??= {};
+  db.settings ??= {};
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
       flush();
@@ -55,6 +56,16 @@ export function save() {
 
 export const secret = () => db.secret;
 export const randomId = (bytes = 8) => crypto.randomBytes(bytes).toString('hex');
+
+// Per-person settings (notifications), by Immich user id.
+export const settings = {
+  get: (userId) => db.settings[userId] || {},
+  set(userId, value) {
+    db.settings[userId] = value;
+    save();
+    return value;
+  },
+};
 
 // Themes people saved for themselves, by Immich user id.
 export const themes = {
