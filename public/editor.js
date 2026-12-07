@@ -2299,7 +2299,7 @@ function watermarkSection() {
   const w = { on: false, text: '', logo: '', position: 'corner', opacity: 50, size: 20, ...state.page.sharing.watermark };
   const save = (patch, message = 'Watermark saved') => patchPage({ sharing: { watermark: { ...w, ...patch } } }, message);
   if (!state.meta.watermarks) {
-    return section('Watermark', null, h('div', { class: 'notice notice-warn' }, icon('warning'), h('p', {}, 'Watermarks need the image library “sharp”, which this server doesn’t have. Update to the latest Folio Docker image.')));
+    return section('Watermark', null, h('div', { class: 'notice notice-warn' }, icon('warning'), h('p', {}, 'Watermarks need the image library “sharp”, which this server doesn’t have. Rebuild Folio: git -C folio pull, then docker compose up -d --build.')));
   }
   const text = h('input', { class: 'input', value: w.text, maxlength: 80, placeholder: '© Your Name', 'aria-label': 'Watermark text' });
   text.addEventListener('change', () => save({ text: text.value }));
@@ -2529,7 +2529,11 @@ function sharingTab() {
                 ],
                 { onPick: (v) => patchPage({ sharing: { downloadSize: v } }, 'Download size saved') },
               ),
-              { hint: 'Web size is about 1440 px wide, small enough to post or send. With web size only, original files are never sent and videos can’t be downloaded.' },
+              {
+                hint: p.sharing.watermark?.on
+                  ? 'The watermark is on, so visitors get web size only.'
+                  : 'Web size is about 1440 px wide, small enough to post or send. With web size only, original files are never sent and videos can’t be downloaded.',
+              },
             )
           : null,
         toggle(p.sharing.noindex, 'Hide from search engines', 'Asks Google & co. not to list this page', { onChange: (v) => patchPage({ sharing: { noindex: v } }) }),

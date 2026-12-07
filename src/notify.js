@@ -5,6 +5,8 @@ import { settings } from './store.js';
 // One "opened" per visitor per page in this window, so reloads and browsing albums stay quiet.
 const QUIET_MS = 30 * 60_000;
 const recent = new Map();
+// Link previews (pasting the link into WhatsApp etc.) fetch the page too; they aren't visitors.
+const BOTS = /bot|crawl|spider|facebookexternalhit|whatsapp|slack|telegram|discord|preview|curl|wget/i;
 
 export function cleanSettings(input = {}) {
   const url = typeof input.url === 'string' ? input.url.trim() : '';
@@ -25,6 +27,7 @@ export function cleanSettings(input = {}) {
 export function notify(page, req, kind, message, what = '') {
   const s = settings.get(page.ownerId);
   if (!s.url || !(kind === 'open' ? s.opens : s.downloads)) return;
+  if (req.method === 'HEAD' || BOTS.test(req.headers['user-agent'] || '')) return;
   // The visitor's address is only used as a key in memory here; it is never sent or stored.
   const key = `${page.id}:${kind}:${what}:${req.socket.remoteAddress}`;
   const now = Date.now();

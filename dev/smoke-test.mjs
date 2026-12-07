@@ -259,6 +259,8 @@ let got = (await inbox()).slice(before);
 check('ntfy gets topic, title and message as JSON', got[0]?.topic === 'folio-smoke' && got[0]?.title === 'Folio' && /work/.test(got[0]?.message), JSON.stringify(got));
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: true } } });
 const mark = (await inbox()).length;
+await req(`/p/${page.slug}`, { headers: { 'user-agent': 'WhatsApp/2.23.20 A' } });
+check('link preview bots do not notify', (await inbox()).length === mark);
 await req(`/p/${page.slug}`);
 await req(`/p/${page.slug}`);
 await req(`/_folio/preview/${page.id}`, { headers: AUTH });
