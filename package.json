@@ -1,6 +1,6 @@
 {
   "name": "folio-for-immich",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Themed, shareable client pages for your Immich albums.",
   "type": "module",
   "license": "GPL-3.0-or-later",
@@ -13,6 +13,7 @@
     "dev": "node --watch src/server.js"
   },
   "dependencies": {
+    "qrcode-generator": "^2.0.4",
     "sharp": "^0.35.6"
   }
 }

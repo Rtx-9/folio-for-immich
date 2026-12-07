@@ -53,6 +53,9 @@ const PATHS = {
   undo: 'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62A7.95 7.95 0 0 1 20.36 16l2.37-.78A10.5 10.5 0 0 0 12.5 8z',
   hide: 'M12 7a5 5 0 0 1 5 5c0 .65-.13 1.26-.36 1.83l2.92 2.92A11.8 11.8 0 0 0 23 12c-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16A4.85 4.85 0 0 1 12 7zM2 4.27l2.28 2.28.46.46A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27z',
   play: 'M8 5v14l11-7z',
+  photos: 'M21 17H7V3h14v14zm0-16H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zM3 5H1v16a2 2 0 0 0 2 2h16v-2H3V5zm12.96 5.29-2.75 3.54-1.96-2.36L8.5 15h11l-3.54-4.71z',
+  album: 'M6 19l3-3.86 2.14 2.58 3-3.86L18 19H6zM6 4h5v8l-2.5-1.5L6 12V4zm12-2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z',
+  sharing: 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
   move: 'M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z',
 };
 
@@ -359,13 +362,25 @@ async function showList() {
     { class: 'topbar' },
     brand(),
     h('div', { class: 'spacer' }),
-    state.meta.immichUrl ? h('a', { class: 'btn btn-ghost hide-sm', href: '/photos' }, icon('back'), 'Back to Immich') : null,
-    h('div', { class: 'user-chip' }, h('span', { class: 'avatar' }, (state.user.name || '?')[0].toUpperCase()), state.user.name),
+    state.meta.immichUrl ? h('a', { class: 'btn btn-ghost narrow-only', href: '/photos' }, icon('back'), 'Back to Immich') : null,
+    h('span', { class: 'avatar', title: state.user.name }, (state.user.name || '?')[0].toUpperCase()),
+  );
+  // The same links as Immich's own side bar, so Folio feels like one more Immich page.
+  const navLink = (href, iconName, label, current) =>
+    h('a', { class: 'nav-item', href, 'aria-current': current ? 'page' : null }, icon(iconName), label);
+  const sidebar = h(
+    'nav',
+    { class: 'sidebar', 'aria-label': 'Immich' },
+    state.meta.immichUrl
+      ? [navLink('/photos', 'photos', 'Photos'), navLink('/explore', 'search', 'Explore'), navLink('/sharing', 'sharing', 'Sharing'), navLink('/albums', 'album', 'Albums')]
+      : null,
+    navLink('/folio', 'folio', 'Folio', true),
+    h('p', { class: 'version', title: 'The Folio version running on your server' }, `Folio ${state.meta.version}`),
   );
 
   const presets = state.meta.presets;
   const body = pages.length
-    ? h('div', { class: 'page-grid' }, h('button', { class: 'new-card', onclick: () => newPageDialog() }, h('span', { class: 'plus' }, icon('plus')), 'New page'), pages.map(pageCard))
+    ? h('div', { class: 'page-grid' }, pages.map(pageCard))
     : h(
         'div',
         { class: 'empty-state' },
@@ -382,17 +397,17 @@ async function showList() {
       );
 
   app.replaceChildren(
-    topbar,
     h(
-      'main',
-      { class: 'list' },
+      'div',
+      { class: 'shell' },
+      topbar,
+      sidebar,
       h(
-        'div',
-        { class: 'list-head' },
-        h('div', { class: 'list-title' }, brandMark(56), h('div', {}, h('h1', {}, 'Folio'), h('p', {}, 'Beautiful, shareable pages for your albums and photos.'), h('p', { class: 'version', title: 'The Folio version running on your server' }, `Version ${state.meta.version}`))),
-        pages.length ? h('button', { class: 'btn btn-primary', onclick: () => newPageDialog() }, icon('plus'), 'New page') : null,
+        'main',
+        { class: 'list' },
+        h('div', { class: 'list-head' }, h('h1', {}, 'Folio'), pages.length ? h('button', { class: 'btn btn-primary', onclick: () => newPageDialog() }, icon('plus'), 'New page') : null),
+        h('div', { class: 'list-body' }, body),
       ),
-      body,
     ),
   );
 
@@ -423,15 +438,16 @@ function pageCard(p) {
     h(
       'div',
       { class: `page-thumb${src ? '' : ' no-img'}`, style: { background: p.theme.bg, color: src ? '#fff' : p.theme.text } },
-      src ? h('img', { src, alt: '', loading: 'lazy' }) : null,
-      h('span', { class: 'page-thumb-accent', style: { background: p.theme.accent } }),
-      h('span', { class: 'page-thumb-title', style: { fontFamily: fontStack(p.theme.heading) } }, p.title),
+      src
+        ? h('img', { src, alt: '', loading: 'lazy' })
+        : [h('span', { class: 'page-thumb-accent', style: { background: p.theme.accent } }), h('span', { class: 'page-thumb-title', style: { fontFamily: fontStack(p.theme.heading) } }, p.title)],
     ),
     h(
       'div',
       { class: 'page-info' },
-      h('div', { class: 'page-info-top' }, h('b', {}, p.title), statusChip(p), p.hasPassword ? h('span', { class: 'chip', title: 'Password protected' }, icon('lock')) : null),
-      h('small', {}, meta.join(' · ')),
+      h('b', {}, p.title),
+      h('small', {}, statusChip(p), p.hasPassword ? h('span', { class: 'lock', title: 'Password protected', 'aria-label': 'Password protected' }, icon('lock')) : null),
+      h('small', {}, meta.join(' • ')),
     ),
   );
 }
@@ -665,7 +681,6 @@ function renderEditor() {
     'header',
     { class: 'topbar' },
     h('button', { class: 'btn btn-ghost btn-icon', 'aria-label': 'All pages', title: 'All pages', onclick: () => navigate('/folio') }, icon('back')),
-    brandMark(28),
     h('div', { class: 'doc-title' }, refs.title, h('span', {}, refs.status, refs.save)),
     h('div', { class: 'spacer' }),
     refs.copy,

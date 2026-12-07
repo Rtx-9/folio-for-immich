@@ -13,6 +13,7 @@ import {
   unlockToken,
 } from './auth.js';
 import fs from 'node:fs';
+import qrcode from 'qrcode-generator';
 import { config, version } from './config.js';
 import {
   cookie,
@@ -198,6 +199,18 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     }
     if (size === 'video') return immich.pipe(req, res, `/assets/${assetId}/video/playback`, { key, cache });
     return immich.pipe(req, res, `/assets/${assetId}/thumbnail`, { key, query: { size }, cache });
+  }
+
+  // "Send to my phone": a QR code of the public link that opens this photo in the lightbox.
+  if ((m = rest.match(/^\/qr\/([0-9a-f-]+)\/([0-9a-f-]+)$/i))) {
+    const [, ref, assetId] = m;
+    if (preview || !allowed(ref) || !UUID.test(assetId)) throw new HttpError(404, 'Not found');
+    const qr = qrcode(0, 'M');
+    qr.addData(`${host}/p/${page.slug}#p=${ref}.${assetId}`);
+    qr.make();
+    const svg = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+    res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' });
+    return res.end(svg);
   }
 
   if ((m = rest.match(/^\/dl\/([0-9a-f-]+)(?:\/(\d+|web))?$/i))) {

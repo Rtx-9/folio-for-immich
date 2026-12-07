@@ -7,9 +7,14 @@
     <title>Folio</title>
     <link rel="icon" href="/_folio/static/icon.svg" type="image/svg+xml" />
     <script>
-      // Match Immich's light/dark setting (stored by Immich under "color-theme" on this same origin).
+      // Match Immich's light/dark setting, stored on this same origin: "immich-ui-theme" (current Immich, a JSON string)
+      // or "color-theme" (older Immich).
       (() => {
         let dark = matchMedia('(prefers-color-scheme: dark)').matches;
+        try {
+          const current = JSON.parse(localStorage.getItem('immich-ui-theme'));
+          if (current === 'dark' || current === 'light') return (document.documentElement.dataset.theme = current);
+        } catch {}
         try {
           const raw = localStorage.getItem('color-theme');
           if (raw) {

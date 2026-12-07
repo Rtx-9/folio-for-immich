@@ -9,7 +9,8 @@ add albums or hand-picked photos, choose a look, publish, and send one beautiful
 clients, guests or family.
 
 - **Lives inside Immich.** A **Folio** item appears in Immich's sidebar, and you're
-  signed in with your Immich account. No second login, no extra users.
+  signed in with your Immich account. No second login, no extra users. The editor uses
+  Immich's own colours, side bar and light/dark setting, so it feels like part of Immich.
 - **Build pages from blocks:** Albums, Photos, Latest photos, Text, Quote, Divider and
   Button. Add, reorder (drag and drop), duplicate and delete them freely.
 - **Latest photos** shows the newest photos of an album and keeps itself up to date:
@@ -38,7 +39,8 @@ clients, guests or family.
   and Carousel. Photo height, columns and spacing are adjustable.
 - **Lightbox and slideshow** with keyboard, swipe, fullscreen, video playback, captions and
   per-photo download. Links ending in `#p=<album or block>.<photo>` open straight to
-  that photo, even through the password page. **ZIP downloads** of whole albums and photo blocks, as **originals,
+  that photo, even through the password page. On a computer, **Send to my phone** shows a
+  QR code that opens the current photo on your phone. **ZIP downloads** of whole albums and photo blocks, as **originals,
   web size** (about 1440 px), or let the visitor choose.
 - **Watermarks** burned into the photos: your text or logo, in a corner, the center or
   all over. Visitors can't get an unmarked copy.
@@ -124,8 +126,10 @@ Back up `FOLIO_DATA` together with Immich.
 
 ## Development
 
-No build step. One npm dependency, [sharp](https://sharp.pixelplumbing.com), for
-watermarks (Folio still runs without it; watermarks are then turned off). Node 22+.
+No build step. Two npm dependencies: [sharp](https://sharp.pixelplumbing.com) for
+watermarks (Folio still runs without it; watermarks are then turned off) and
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) for the
+send-to-phone QR codes. Node 22+.
 
 ```bash
 npm install

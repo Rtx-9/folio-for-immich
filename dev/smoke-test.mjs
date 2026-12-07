@@ -98,7 +98,10 @@ const assets = await (await req(`/p/${page.slug}/api/album/${mine[0].id}`)).json
 check('album assets listed', assets.assets.length === mine[0].count, `${assets.assets.length} vs ${mine[0].count}`);
 const assetId = assets.assets[0].id;
 check('album thumbnail streams', (await status(`/p/${page.slug}/m/${mine[0].id}/${assetId}/thumbnail`)) === 200);
-check('asset via an album not on the page is refused', (await status(`/p/${page.slug}/m/${mine[1].id}/${assetId}/thumbnail`)) === 404);
+const qr = await req(`/p/${page.slug}/qr/${mine[0].id}/${assetId}`);
+check('send-to-phone QR is an SVG', qr.status === 200 && qr.headers.get('content-type') === 'image/svg+xml' && (await qr.text()).startsWith('<svg'));
+check('QR for an album not on the page is refused', (await status(`/p/${page.slug}/qr/${mine[1].id}/${assetId}`)) === 404);
+check('asset via an album not on the page is refused',(await status(`/p/${page.slug}/m/${mine[1].id}/${assetId}/thumbnail`)) === 404);
 check('picked photo streams', (await status(`/p/${page.slug}/m/${photosBlock.id}/${picked[0].id}/preview`)) === 200);
 const notPicked = bucket.assets.find((a) => !picked.some((p) => p.id === a.id)) || assets.assets.find((a) => !picked.some((p) => p.id === a.id));
 check('unpicked photo via the block link is refused', (await status(`/p/${page.slug}/m/${photosBlock.id}/${notPicked.id}/preview`)) !== 200);

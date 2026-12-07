@@ -34,6 +34,7 @@
     play: svg('M8 5v14l11-7z'),
     pause: svg('M6 19h4V5H6v14zm8-14v14h4V5h-4z'),
     download: svg('M5 20h14v-2H5v2zm14-9h-4V3H9v8H5l7 7 7-7z'),
+    phone: svg('M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z'),
     expand: svg('M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z'),
   };
   const DENSITY = {
@@ -299,6 +300,7 @@
           <div class="lb-tools">
             <button class="lb-btn" data-act="play" aria-label="Play slideshow">${ICON.play}</button>
             ${F.allowDownload ? `<a class="lb-btn" data-act="download" aria-label="${F.downloadSize === 'web' ? 'Download' : F.downloadSize === 'choice' ? 'Download options' : 'Download original'}" download>${ICON.download}</a>` : ''}
+            ${!F.preview && matchMedia('(pointer: fine)').matches ? `<button class="lb-btn" data-act="phone" aria-label="Send to my phone">${ICON.phone}</button>` : ''}
             ${document.fullscreenEnabled ? `<button class="lb-btn" data-act="full" aria-label="Full screen">${ICON.expand}</button>` : ''}
             <button class="lb-btn" data-act="close" aria-label="Close">${ICON.close}</button>
           </div>
@@ -330,6 +332,18 @@
           const items = [[media(ref, asset.id, 'original'), 'Original', 'Full quality']];
           if (!asset.video) items.unshift([media(ref, asset.id, 'preview', 'dl=1'), 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
           menu(dlBtn, items, root);
+        }
+        else if (act === 'phone') {
+          e.stopPropagation(); // the page-wide click handler would close it again
+          if (document.querySelector('.qr-pop')) return closeMenu();
+          closeMenu();
+          const pop = document.createElement('div');
+          pop.className = 'dl-pop qr-pop';
+          pop.innerHTML = `<img src="${base}/qr/${ref}/${assets[index].id}" width="200" height="200" alt="QR code for this photo"><p>Scan with your phone camera to open this photo there.</p>`;
+          const rect = e.target.closest('[data-act]').getBoundingClientRect();
+          pop.style.top = `${rect.bottom + 8}px`;
+          pop.style.left = `${Math.max(16, Math.min(rect.left, document.documentElement.clientWidth - 256))}px`;
+          root.append(pop);
         }
         else if (e.target === stage) close();
       });
