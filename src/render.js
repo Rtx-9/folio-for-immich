@@ -60,7 +60,7 @@ const linkify = (escaped) =>
 // Style switches that CSS variables can't express.
 const styleClass = (cfg) => {
   const t = cfg.theme;
-  return ` pf-${t.photoFrame} ph-${t.photoHover} bs-${t.buttonShape} lk-${t.linkStyle}`;
+  return ` pf-${t.photoFrame} ph-${t.photoHover} bs-${t.buttonShape} lk-${t.linkStyle} mo-${t.motion}`;
 };
 
 function themeVars(cfg) {
@@ -185,13 +185,20 @@ function logoHtml(cfg, extra = '') {
   return `<img class="logo logo-${cfg.hero.logoShape} ${extra}" src="${imgUrl(cfg.logo)}" alt="">`;
 }
 
+// Each word in its own span (spaces stay outside) so the Lively intro can stagger them.
+const titleWords = (title) =>
+  title
+    .split(/(\s+)/)
+    .map((part, i) => (part.trim() ? `<span class="w" style="--i:${Math.min(i / 2, 8)}">${esc(part)}</span>` : part))
+    .join('');
+
 function hero(cfg, albums, base) {
   const { style, size, align } = cfg.hero;
   const image = style === 'minimal' ? null : heroImage(cfg, albums, base);
   const cls = `hero hero-${style} align-${align}${image ? '' : ' no-image'}`;
   const text = `
       ${logoHtml(cfg)}
-      <h1 class="hero-title">${esc(cfg.title)}</h1>
+      <h1 class="hero-title">${titleWords(cfg.title)}</h1>
       ${cfg.subtitle ? `<p class="hero-subtitle">${esc(cfg.subtitle)}</p>` : ''}`;
   const img = image ? `<img class="hero-img" src="${esc(image)}" alt="" fetchpriority="high">` : '';
 

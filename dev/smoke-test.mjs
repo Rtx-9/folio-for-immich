@@ -2,7 +2,7 @@
 //   node dev/mock-immich.js &   node src/server.js &   node dev/smoke-test.mjs
 import fs from 'node:fs/promises';
 import { crc32 } from 'node:zlib';
-import { sanitizeDraft } from '../src/themes.js';
+import { PRESETS, readableOn, sanitizeDraft } from '../src/themes.js';
 
 const BASE = process.env.FOLIO_URL || 'http://localhost:2284';
 const DATA = process.env.FOLIO_DATA ? `${process.env.FOLIO_DATA}/folio.json` : new URL('../data/folio.json', import.meta.url);
@@ -60,6 +60,7 @@ check('templates and presets are offered', meta.templates.length >= 6 && meta.pr
 const created = await api('/pages', { method: 'POST', body: { title: 'Smoke test', preset: 'midnight', template: 'event', albumIds: [mine[0].id] } });
 check('create page from template', created.status === 201 && created.data.page.draft.blocks.some((b) => b.type === 'photos'), JSON.stringify(created.data).slice(0, 200));
 const page = created.data.page;
+check('a new page gets the full look of its preset', page.draft.theme.motion === 'lively' && page.draft.theme.photoHover === 'lift' && page.draft.theme.buttonShape === 'pill', JSON.stringify(page.draft.theme));
 check('share link created for owned album', page.linked.includes(mine[0].id));
 
 const draft = structuredClone(page.draft);
@@ -171,7 +172,22 @@ check('non-font upload is refused', (await api(`/pages/${page.id}/fonts`, { meth
 const fontUp = await api(`/pages/${page.id}/fonts`, { method: 'POST', body: Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(60)]), json: false, headers: octet });
 check('font file upload', fontUp.status === 201 && /^file:[a-z0-9]+\.woff2$/.test(fontUp.data?.font), JSON.stringify(fontUp.data));
 const plain = sanitizeDraft({}).theme;
-check('style defaults keep the original look', plain.textSize === 17 && plain.lineHeight === 160 && plain.spacing === 100 && plain.photoRadius === -1 && plain.photoHover === 'zoom' && plain.buttonShape === 'auto', JSON.stringify(plain));
+check('style defaults keep the original look', plain.textSize === 17 && plain.lineHeight === 160 && plain.spacing === 100 && plain.photoRadius === -1 && plain.photoHover === 'zoom' && plain.buttonShape === 'auto' && plain.motion === 'subtle', JSON.stringify(plain));
+check('unknown motion falls back to subtle', sanitizeDraft({ theme: { motion: 'wild' } }).theme.motion === 'subtle');
+
+// --- presets: readable colors (WCAG AA) and a full look each
+const lum = (h) => {
+  const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+const unreadable = PRESETS.filter(({ theme: t }) => ratio(t.text, t.bg) < 4.5 || (t.linkStyle === 'accent' && ratio(t.accent, t.bg) < 4.5) || ratio(readableOn(t.accent), t.accent) < 4.5);
+check('every preset has readable text, links and buttons', !unreadable.length, unreadable.map((p) => p.id).join());
+const changedByCleanup = PRESETS.filter((p) => {
+  const clean = sanitizeDraft({ theme: { ...p.theme, preset: p.id } }).theme;
+  return Object.entries(p.theme).some(([k, v]) => clean[k] !== v);
+});
+check('presets survive sanitizing unchanged', !changedByCleanup.length, changedByCleanup.map((p) => p.id).join());
 const styled = (await stored(page.id)).draft;
 styled.theme = { ...styled.theme, heading: 'google:Bebas Neue', body: fontUp.data.font, headingColor: '#ff0000', surface: '#112233', textSize: 19, spacing: 150, photoRadius: 0, photoFrame: 'mat', photoHover: 'lift', buttonShape: 'pill', linkStyle: 'text' };
 await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: styled } });

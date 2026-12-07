@@ -468,7 +468,8 @@ function presetGrid(selected, onPick, list = state.meta.presets) {
 
 // A built-in preset sets colors and fonts; a saved theme brings everything it saved.
 function applyTheme(p) {
-  Object.assign(state.draft.theme, { preset: p.id, headingColor: '', surface: '', ...p.theme, preset: p.id });
+  // Start from the defaults so nothing from the previous theme (frames, motion…) sticks around.
+  Object.assign(state.draft.theme, { ...state.meta.styleDefaults, ...p.theme, preset: p.id });
   changed({ rerender: true });
 }
 
@@ -2277,6 +2278,9 @@ function designTab() {
       field('On hover', seg('theme.photoHover', [{ value: 'zoom', label: 'Zoom' }, { value: 'lift', label: 'Lift' }, { value: 'none', label: 'None' }])),
       field('Buttons', seg('theme.buttonShape', [{ value: 'auto', label: 'Auto' }, { value: 'square', label: 'Square' }, { value: 'rounded', label: 'Rounded' }, { value: 'pill', label: 'Pill' }])),
       field('Links', seg('theme.linkStyle', [{ value: 'accent', label: 'Accent color' }, { value: 'text', label: 'Text color' }])),
+      field('Motion', seg('theme.motion', [{ value: 'off', label: 'Off' }, { value: 'subtle', label: 'Subtle' }, { value: 'lively', label: 'Lively' }]), {
+        hint: 'How the page opens, and how photos appear as visitors scroll. Visitors who ask their device for less motion always get none.',
+      }),
     ),
     section(
       'Layout',

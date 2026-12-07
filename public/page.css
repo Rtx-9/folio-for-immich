@@ -1361,15 +1361,122 @@ main#content {
 }
 
 /* ---- motion ------------------------------------------------------------------- */
+/* Hidden states live only in keyframes (fill: both), so no-JS and reduced-motion visitors
+   always see everything. Reveal uses the separate translate/scale properties so it never
+   fights the hover transforms. */
 .js .reveal {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .js .reveal.is-in {
   opacity: 1;
-  transform: none;
+  animation: reveal-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+.mo-lively .reveal.is-in {
+  animation: reveal-in-lively 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@keyframes reveal-in-lively {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+    scale: 0.97;
+  }
+}
+
+/* Photos "develop": fade in from slightly larger as they finish loading. */
+.mo-subtle .g-item img,
+.mo-lively .g-item img,
+.js .mo-subtle img.develop,
+.js .mo-lively img.develop {
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), scale 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.mo-subtle .g-item img:not(.is-loaded),
+.mo-lively .g-item img:not(.is-loaded),
+.js .mo-subtle img.develop:not(.is-loaded),
+.js .mo-lively img.develop:not(.is-loaded) {
+  opacity: 0;
+  scale: 1.04;
+}
+.mo-lively .g-item img:not(.is-loaded),
+.js .mo-lively img.develop:not(.is-loaded) {
+  scale: 1.08;
+}
+
+/* Page intro: the cover settles, then the title, subtitle and logo rise in. Front page only;
+   never in the editor, where the preview reloads on every change. */
+.view-index:not(.is-editing).mo-subtle .hero .hero-title,
+.view-index:not(.is-editing).mo-subtle .hero .hero-subtitle,
+.view-index:not(.is-editing).mo-subtle .hero .logo {
+  animation: intro-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.view-index:not(.is-editing).mo-subtle .hero .hero-title {
+  animation-delay: 0.1s;
+}
+.view-index:not(.is-editing).mo-subtle .hero .hero-subtitle {
+  animation-delay: 0.2s;
+}
+.view-index:not(.is-editing).mo-lively .hero .logo {
+  animation: intro-pop 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.view-index:not(.is-editing).mo-lively .hero .hero-title .w {
+  display: inline-block;
+  animation: intro-word 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(0.15s + var(--i, 0) * 0.05s);
+}
+.view-index:not(.is-editing).mo-lively .hero .hero-subtitle {
+  animation: intro-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.45s both;
+}
+.mo-lively .hero-img {
+  animation-duration: 2.2s;
+  animation-name: hero-in-lively;
+}
+.mo-off .hero-img {
+  animation: none;
+}
+@keyframes intro-rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes intro-word {
+  from {
+    opacity: 0;
+    translate: 0 0.5em;
+  }
+}
+@keyframes intro-pop {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+@keyframes hero-in-lively {
+  from {
+    opacity: 0.2;
+    transform: scale(1.14);
+  }
+}
+
+/* Lively: the cover photo scrolls a little slower than the page. */
+@supports (animation-timeline: scroll()) {
+  .mo-lively .hero-cover .hero-img {
+    animation: hero-in-lively 2.2s cubic-bezier(0.2, 0.7, 0.2, 1) both, parallax linear both;
+    animation-timeline: auto, scroll(root);
+    animation-range: normal, 0 100vh;
+  }
+  @keyframes parallax {
+    to {
+      translate: 0 30vh;
+    }
+  }
+}
+
 @keyframes hero-in {
   from {
     opacity: 0.4;
@@ -1403,9 +1510,11 @@ main#content {
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  .js .reveal {
-    opacity: 1;
-    transform: none;
+  .js .reveal,
+  .g-item img,
+  img.develop {
+    opacity: 1 !important;
+    scale: none !important;
   }
 }
 

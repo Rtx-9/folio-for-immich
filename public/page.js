@@ -4,6 +4,27 @@
   const F = window.FOLIO || {};
   const base = F.base;
   document.documentElement.classList.add('js');
+  const MOTION = document.body.className.match(/\bmo-(\w+)/)?.[1] || 'subtle';
+  const ANIMATE = MOTION !== 'off' && !F.edit && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let revealer;
+  // Fade things up as they scroll into view. Whatever arrives together is staggered a little.
+  function reveal(el) {
+    if (!ANIMATE) return;
+    revealer ??= new IntersectionObserver(
+      (entries) => {
+        entries
+          .filter((e) => e.isIntersecting)
+          .forEach((e, i) => {
+            e.target.style.animationDelay = `${Math.min(i, 8) * (MOTION === 'lively' ? 60 : 40)}ms`;
+            e.target.classList.add('is-in');
+            revealer.unobserve(e.target);
+          });
+      },
+      { rootMargin: '0px 0px -40px 0px' },
+    );
+    el.classList.add('reveal');
+    revealer.observe(el);
+  }
 
   const svg = (d) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICON = {
@@ -147,6 +168,7 @@
     const dpr = window.devicePixelRatio || 1;
     const big = ['stack', 'carousel', 'masonry'].includes(s.style) || s.row * dpr > 380;
     const items = assets.map((a, i) => makeItem(ref, a, i, big ? 'preview' : 'thumbnail'));
+    items.forEach(reveal);
     gallery.addEventListener('click', (e) => {
       const item = e.target.closest('.g-item');
       if (item) lightbox.open(ref, assets, Number(item.dataset.index));
@@ -533,24 +555,16 @@
     }
   }
 
-  // ---- entrance animation ------------------------------------------------------------
-  if (!F.edit && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const targets = document.querySelectorAll('.card, .tile, .row, .missing, .inline-head, .group-title, .text-block, .quote');
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add('is-in');
-          io.unobserve(entry.target);
-        }
-      },
-      { rootMargin: '0px 0px -40px 0px' },
-    );
-    targets.forEach((el) => {
-      const siblings = [...el.parentElement.children];
-      el.style.transitionDelay = `${(siblings.indexOf(el) % 4) * 70}ms`;
-      el.classList.add('reveal');
-      io.observe(el);
+  // ---- scroll reveal and developing images ------------------------------------------
+  [...document.querySelectorAll('.card, .tile, .row, .missing, .inline-head, .group-title, .text-block, .quote, .block-heading')].forEach(reveal);
+  // Server-rendered photos (album covers…) fade in as they load. Already-loaded ones stay put.
+  if (MOTION !== 'off') {
+    document.querySelectorAll('#content img').forEach((img) => {
+      if (img.complete && img.naturalWidth) return;
+      img.classList.add('develop');
+      const done = () => img.classList.add('is-loaded');
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
     });
   }
 

@@ -51,27 +51,56 @@ const CUSTOM_FONT = /^(google:[A-Za-z0-9][A-Za-z0-9 ]{1,39}|file:[a-z0-9]+\.(wof
 export const isFont = (v) => typeof v === 'string' && (Boolean(FONTS[v]) || CUSTOM_FONT.test(v));
 const fileFamily = (v) => `folio-${v.slice(5).split('.')[0]}`;
 
-const theme = (bg, text, accent, heading, body, headingCase, headingWeight, radius) => ({ bg, text, accent, heading, body, headingCase, headingWeight, radius });
+// The finer look of a theme. A preset can set any of these; the rest keep these defaults.
+export const STYLE_DEFAULTS = {
+  headingColor: '',
+  surface: '',
+  textSize: 17,
+  headingSize: 100,
+  lineHeight: 160,
+  spacing: 100,
+  photoRadius: -1,
+  photoFrame: 'none',
+  photoHover: 'zoom',
+  buttonShape: 'auto',
+  linkStyle: 'accent',
+  motion: 'subtle',
+};
+const theme = (bg, text, accent, heading, body, headingCase, headingWeight, radius, look = {}) => ({
+  ...STYLE_DEFAULTS,
+  bg,
+  text,
+  accent,
+  heading,
+  body,
+  headingCase,
+  headingWeight,
+  radius,
+  ...look,
+});
 
 export const PRESETS = [
-  { id: 'atelier', name: 'Atelier', blurb: 'Warm paper, editorial serif', theme: theme('#f7f5f0', '#1c1a17', '#1c1a17', 'Fraunces', 'Inter', 'normal', 'regular', 4) },
-  { id: 'midnight', name: 'Midnight', blurb: 'Deep ink, soft blue', theme: theme('#0c0e13', '#e9eaee', '#9db8ff', 'Inter Tight', 'Inter', 'normal', 'bold', 14) },
-  { id: 'darkroom', name: 'Darkroom', blurb: 'Warm black, amber light', theme: theme('#15110e', '#f1e7da', '#e3a857', 'DM Serif Display', 'DM Sans', 'normal', 'regular', 2) },
-  { id: 'linen', name: 'Linen', blurb: 'Weddings, classic and calm', theme: theme('#f2ece3', '#2e2823', '#a0603f', 'Cormorant Garamond', 'Karla', 'normal', 'regular', 0) },
-  { id: 'fern', name: 'Fern', blurb: 'Sage greens, outdoors', theme: theme('#edf0e8', '#1d2a20', '#3f6f4e', 'Playfair Display', 'Work Sans', 'normal', 'regular', 10) },
-  { id: 'afterglow', name: 'Afterglow', blurb: 'Night-out purple and pink', theme: theme('#170b24', '#f5ecff', '#ff6fae', 'Syne', 'Space Grotesk', 'normal', 'bold', 18) },
-  { id: 'poster', name: 'Poster', blurb: 'Stark white, loud orange', theme: theme('#ffffff', '#0a0a0a', '#ff4d00', 'Archivo', 'Archivo', 'upper', 'bold', 0) },
-  { id: 'tide', name: 'Tide', blurb: 'Ocean teal on navy', theme: theme('#0e1c24', '#e2f0f3', '#63d2c6', 'Outfit', 'Outfit', 'normal', 'bold', 12) },
-  { id: 'blush', name: 'Blush', blurb: 'Soft rose, modern serif', theme: theme('#fbf1ef', '#3b2a2a', '#c76b72', 'Instrument Serif', 'Manrope', 'normal', 'regular', 20) },
-  { id: 'noir', name: 'Noir', blurb: 'Black tie, gold details', theme: theme('#08080a', '#f3efe6', '#c8a96a', 'Bodoni Moda', 'Inter', 'normal', 'regular', 0) },
-  { id: 'riviera', name: 'Riviera', blurb: 'Navy and coral summer', theme: theme('#fdf6ec', '#1d2b53', '#ff6b5b', 'Abril Fatface', 'Poppins', 'normal', 'regular', 16) },
-  { id: 'matcha', name: 'Matcha', blurb: 'Calm greens, soft serif', theme: theme('#f1f3e8', '#26331d', '#6f8f32', 'Young Serif', 'Sora', 'normal', 'regular', 12) },
-  { id: 'lavender', name: 'Lavender', blurb: 'Airy violet, fine lines', theme: theme('#f6f2fb', '#2e2440', '#8b6fd6', 'Italiana', 'Raleway', 'upper', 'regular', 6) },
-  { id: 'bloom', name: 'Bloom', blurb: 'Romantic script, blush', theme: theme('#fffaf7', '#4a3b36', '#c98b7e', 'Dancing Script', 'Lora', 'normal', 'bold', 14) },
-  { id: 'sunday', name: 'Sunday', blurb: 'Handwritten, sunny', theme: theme('#fff8e7', '#3b2f1e', '#e8902a', 'Caveat', 'Josefin Sans', 'normal', 'bold', 18) },
-  { id: 'terminal', name: 'Terminal', blurb: 'Green on black, mono', theme: theme('#0b0f0b', '#c9f5c9', '#39ff88', 'Space Mono', 'Space Mono', 'normal', 'bold', 0) },
-  { id: 'gallery', name: 'Gallery', blurb: 'Quiet museum white', theme: theme('#fafafa', '#191919', '#191919', 'EB Garamond', 'Montserrat', 'normal', 'regular', 0) },
-  { id: 'unbound', name: 'Unbound', blurb: 'Chunky, playful, bright', theme: theme('#eef1ff', '#14163a', '#3b4bff', 'Unbounded', 'DM Sans', 'normal', 'bold', 22) },
+  { id: 'atelier', name: 'Atelier', blurb: 'Warm paper, editorial serif', theme: theme('#f7f5f0', '#1c1a17', '#1c1a17', 'Fraunces', 'Inter', 'normal', 'regular', 4, { headingSize: 110, spacing: 110, buttonShape: 'square' }) },
+  { id: 'midnight', name: 'Midnight', blurb: 'Deep ink, soft blue', theme: theme('#0c0e13', '#e9eaee', '#9db8ff', 'Inter Tight', 'Inter', 'normal', 'bold', 14, { photoFrame: 'line', photoHover: 'lift', buttonShape: 'pill', motion: 'lively' }) },
+  { id: 'darkroom', name: 'Darkroom', blurb: 'Warm black, amber light', theme: theme('#15110e', '#f1e7da', '#e3a857', 'DM Serif Display', 'DM Sans', 'normal', 'regular', 2, { surface: '#201914', photoFrame: 'mat', buttonShape: 'square', lineHeight: 165 }) },
+  { id: 'linen', name: 'Linen', blurb: 'Weddings, classic and calm', theme: theme('#f2ece3', '#2e2823', '#8a4f33', 'Cormorant Garamond', 'Karla', 'normal', 'regular', 0, { surface: '#e9e0d3', photoFrame: 'mat', headingSize: 120, spacing: 120, buttonShape: 'pill' }) },
+  { id: 'fern', name: 'Fern', blurb: 'Sage greens, outdoors', theme: theme('#edf0e8', '#1d2a20', '#3f6f4e', 'Playfair Display', 'Work Sans', 'normal', 'regular', 10, { photoFrame: 'line', photoHover: 'lift', buttonShape: 'rounded' }) },
+  { id: 'afterglow', name: 'Afterglow', blurb: 'Night-out purple and pink', theme: theme('#170b24', '#f5ecff', '#ff6fae', 'Syne', 'Space Grotesk', 'normal', 'bold', 18, { headingSize: 125, photoHover: 'lift', buttonShape: 'pill', motion: 'lively' }) },
+  { id: 'poster', name: 'Poster', blurb: 'Stark white, loud orange', theme: theme('#ffffff', '#0a0a0a', '#ff4d00', 'Archivo', 'Archivo', 'upper', 'bold', 0, { headingSize: 140, spacing: 90, photoRadius: 0, photoHover: 'none', buttonShape: 'square', linkStyle: 'text', motion: 'lively' }) },
+  { id: 'tide', name: 'Tide', blurb: 'Ocean teal on navy', theme: theme('#0e1c24', '#e2f0f3', '#63d2c6', 'Outfit', 'Outfit', 'normal', 'bold', 12, { photoHover: 'lift', buttonShape: 'pill', motion: 'lively' }) },
+  { id: 'blush', name: 'Blush', blurb: 'Soft rose, elegant serif', theme: theme('#fbf1ef', '#3b2a2a', '#a8505a', 'Marcellus', 'Manrope', 'normal', 'regular', 20, { surface: '#f4e3df', photoFrame: 'mat', buttonShape: 'pill', spacing: 110 }) },
+  { id: 'noir', name: 'Noir', blurb: 'Black tie, gold details', theme: theme('#08080a', '#f3efe6', '#c8a96a', 'Bodoni Moda', 'Inter', 'normal', 'regular', 0, { headingColor: '#c8a96a', photoFrame: 'line', photoHover: 'none', buttonShape: 'square', spacing: 120 }) },
+  { id: 'riviera', name: 'Riviera', blurb: 'Navy and coral summer', theme: theme('#fdf6ec', '#1d2b53', '#ff6b5b', 'Abril Fatface', 'Poppins', 'normal', 'regular', 16, { headingSize: 120, photoFrame: 'shadow', photoHover: 'lift', buttonShape: 'pill', linkStyle: 'text', motion: 'lively' }) },
+  { id: 'matcha', name: 'Matcha', blurb: 'Calm greens, soft serif', theme: theme('#f1f3e8', '#26331d', '#53702a', 'Young Serif', 'Sora', 'normal', 'regular', 12, { surface: '#e6e9d8', photoFrame: 'mat', buttonShape: 'rounded' }) },
+  { id: 'lavender', name: 'Lavender', blurb: 'Airy violet, fine lines', theme: theme('#f6f2fb', '#2e2440', '#6d50c0', 'Italiana', 'Raleway', 'normal', 'regular', 6, { photoFrame: 'line', buttonShape: 'pill', spacing: 115, headingSize: 115 }) },
+  { id: 'bloom', name: 'Bloom', blurb: 'Romantic script, blush', theme: theme('#fffaf7', '#4a3b36', '#c98b7e', 'Dancing Script', 'Lora', 'normal', 'bold', 14, { surface: '#f8ece7', photoFrame: 'mat', headingSize: 115, buttonShape: 'pill', linkStyle: 'text' }) },
+  { id: 'sunday', name: 'Sunday', blurb: 'Handwritten, sunny', theme: theme('#fff8e7', '#3b2f1e', '#e8902a', 'Caveat', 'Josefin Sans', 'normal', 'bold', 18, { photoRadius: 14, photoFrame: 'shadow', photoHover: 'lift', buttonShape: 'rounded', linkStyle: 'text', motion: 'lively' }) },
+  { id: 'terminal', name: 'Terminal', blurb: 'Green on black, sharp edges', theme: theme('#0b0f0b', '#c9f5c9', '#39ff88', 'Space Mono', 'Space Grotesk', 'normal', 'bold', 0, { photoFrame: 'line', photoHover: 'none', buttonShape: 'square' }) },
+  { id: 'gallery', name: 'Gallery', blurb: 'Quiet museum white', theme: theme('#fafafa', '#191919', '#191919', 'EB Garamond', 'Montserrat', 'normal', 'regular', 0, { surface: '#efefec', photoFrame: 'mat', photoHover: 'none', buttonShape: 'square', spacing: 140, headingSize: 110 }) },
+  { id: 'unbound', name: 'Unbound', blurb: 'Chunky, playful, bright', theme: theme('#eef1ff', '#14163a', '#3b4bff', 'Unbounded', 'DM Sans', 'normal', 'bold', 22, { photoRadius: 22, headingSize: 120, photoHover: 'lift', buttonShape: 'pill', motion: 'lively' }) },
+  { id: 'nordic', name: 'Nordic', blurb: 'Cool light, clean lines', theme: theme('#f4f6f7', '#1b2228', '#2f5d7c', 'Bricolage Grotesque', 'Manrope', 'normal', 'bold', 8, { spacing: 125, photoHover: 'lift', buttonShape: 'rounded' }) },
+  { id: 'film', name: 'Film', blurb: 'Dark, framed like prints', theme: theme('#111111', '#ecebe6', '#e4c590', 'Gloock', 'Inter', 'normal', 'regular', 2, { surface: '#1c1c1b', photoFrame: 'mat', photoRadius: 2, photoHover: 'none', buttonShape: 'square', motion: 'lively' }) },
+  { id: 'magazine', name: 'Magazine', blurb: 'Big type, red ink', theme: theme('#fbfbf9', '#111111', '#c8102e', 'Libre Baskerville', 'Work Sans', 'normal', 'bold', 0, { headingSize: 135, spacing: 115, photoRadius: 0, photoHover: 'none', buttonShape: 'square' }) },
 ];
 
 export const OPTIONS = {
@@ -96,6 +125,7 @@ export const OPTIONS = {
   photoHover: ['zoom', 'lift', 'none'],
   buttonShape: ['auto', 'square', 'rounded', 'pill'],
   linkStyle: ['accent', 'text'],
+  motion: ['off', 'subtle', 'lively'],
 };
 
 const blockId = () => crypto.randomBytes(8).toString('hex');
@@ -371,19 +401,20 @@ export function sanitizeDraft(input = {}) {
       heading: isFont(t.heading) ? t.heading : d.theme.heading,
       body: isFont(t.body) ? t.body : d.theme.body,
       // Optional: empty means "follow the text / background colors".
-      headingColor: hex(t.headingColor, ''),
-      surface: hex(t.surface, ''),
+      headingColor: hex(t.headingColor, STYLE_DEFAULTS.headingColor),
+      surface: hex(t.surface, STYLE_DEFAULTS.surface),
       // Text and spacing. The defaults are the original look.
-      textSize: num(t.textSize, 14, 22, 17),
-      headingSize: num(t.headingSize, 70, 150, 100),
-      lineHeight: num(t.lineHeight, 130, 200, 160),
-      spacing: num(t.spacing, 40, 200, 100),
+      textSize: num(t.textSize, 14, 22, STYLE_DEFAULTS.textSize),
+      headingSize: num(t.headingSize, 70, 150, STYLE_DEFAULTS.headingSize),
+      lineHeight: num(t.lineHeight, 130, 200, STYLE_DEFAULTS.lineHeight),
+      spacing: num(t.spacing, 40, 200, STYLE_DEFAULTS.spacing),
       // Photos and buttons. photoRadius -1 follows the corner radius.
-      photoRadius: num(t.photoRadius, -1, 40, -1),
-      photoFrame: pick(t.photoFrame, OPTIONS.photoFrame, 'none'),
-      photoHover: pick(t.photoHover, OPTIONS.photoHover, 'zoom'),
-      buttonShape: pick(t.buttonShape, OPTIONS.buttonShape, 'auto'),
-      linkStyle: pick(t.linkStyle, OPTIONS.linkStyle, 'accent'),
+      photoRadius: num(t.photoRadius, -1, 40, STYLE_DEFAULTS.photoRadius),
+      photoFrame: pick(t.photoFrame, OPTIONS.photoFrame, STYLE_DEFAULTS.photoFrame),
+      photoHover: pick(t.photoHover, OPTIONS.photoHover, STYLE_DEFAULTS.photoHover),
+      buttonShape: pick(t.buttonShape, OPTIONS.buttonShape, STYLE_DEFAULTS.buttonShape),
+      linkStyle: pick(t.linkStyle, OPTIONS.linkStyle, STYLE_DEFAULTS.linkStyle),
+      motion: pick(t.motion, OPTIONS.motion, STYLE_DEFAULTS.motion),
       headingCase: pick(t.headingCase, OPTIONS.headingCase, 'normal'),
       headingWeight: pick(t.headingWeight, OPTIONS.headingWeight, 'regular'),
       radius: num(t.radius, 0, 32, d.theme.radius),

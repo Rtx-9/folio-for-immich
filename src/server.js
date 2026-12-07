@@ -48,7 +48,7 @@ import { cleanWatermark, downloadSize, isOn, loadSharp, version as wmVersion, wa
 import { cleanSettings, notify, send as sendNotification } from './notify.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
 import { load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
-import { albumEntries, FONTS, latestBlocks, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, TEMPLATES } from './themes.js';
+import { albumEntries, FONTS, latestBlocks, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, STYLE_DEFAULTS, TEMPLATES } from './themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STATIC = path.join(ROOT, 'public');
@@ -315,7 +315,7 @@ async function editorApi(req, res, url) {
   let m;
 
   if (p === '/meta') {
-    return sendJson(res, 200, { version, watermarks: Boolean(await loadSharp()), presets: PRESETS, fonts: FONTS, options: OPTIONS, templates: templateInfo(), immichUrl: config.proxy ? '/' : null });
+    return sendJson(res, 200, { version, watermarks: Boolean(await loadSharp()), styleDefaults: STYLE_DEFAULTS, presets: PRESETS, fonts: FONTS, options: OPTIONS, templates: templateInfo(), immichUrl: config.proxy ? '/' : null });
   }
 
   // Custom header requirement blocks cross-site form posts (CSRF).
