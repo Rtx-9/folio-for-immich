@@ -58,7 +58,7 @@ const { data: meta } = await api('/meta');
 const font = await req('/_folio/font/GoogleSans.ttf');
 check("Immich's font is passed through", font.status === 200 && font.headers.get('content-type') === 'font/ttf', font.status);
 const { data: shell } = await api('/shell');
-check("Immich's storage, version and avatar are shown", shell?.storage?.size > 0 && /^v\d+\.\d+\.\d+$/.test(shell.version) && (await status(shell.avatar, AUTH)) === 200, JSON.stringify(shell));
+check('the Immich profile picture is shown', Boolean(shell?.avatar) && (await status(shell.avatar, AUTH)) === 200, JSON.stringify(shell));
 check('templates and presets are offered',meta.templates.length >= 6 && meta.presets.length >= 15 && Object.keys(meta.fonts).length >= 30);
 
 const created = await api('/pages', { method: 'POST', body: { title: 'Smoke test', preset: 'midnight', template: 'event', albumIds: [mine[0].id] } });

@@ -210,8 +210,6 @@ http
         return json(res, 201, {});
       }
       if (p === '/api/notifications' && req.method === 'GET') return json(res, 200, notifications);
-      if (p === '/api/server/storage') return authed(req) ? json(res, 200, { diskSizeRaw: 239124234240, diskUseRaw: 76020000000, diskUsagePercentage: 31.79 }) : json(res, 401, {});
-      if (p === '/api/server/version') return json(res, 200, { major: 3, minor: 3, patch: 5 });
       if (p === `/api/users/${me.id}/profile-image`) {
         if (!authed(req)) return json(res, 401, {});
         res.writeHead(200, { 'content-type': 'image/svg+xml' });

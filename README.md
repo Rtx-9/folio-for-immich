@@ -10,8 +10,8 @@ clients, guests or family.
 
 - **Lives inside Immich.** A **Folio** item appears in Immich's sidebar, and you're
   signed in with your Immich account. No second login, no extra users. The editor uses
-  Immich's own font, colours, top bar, side bar (with your storage and server version) and
-  light/dark setting, so it feels like part of Immich. The font is loaded from your Immich.
+  Immich's own font, colours, top bar and light/dark setting, so it feels like part of
+  Immich. The font is loaded from your Immich.
 - **Build pages from blocks:** Albums, Photos, Latest photos, Text, Quote, Divider,
   Button and Countdown (days to the big day, or just the date). Add, reorder (drag and
   drop), duplicate and delete them freely.

@@ -358,17 +358,10 @@ async function editorApi(req, res, url) {
   const auth = await requireAuth(req);
   const { user } = auth;
 
-  // What Immich shows in its own top bar and side bar: profile picture, storage, server version.
+  // The profile picture Immich shows in its top bar.
   if (p === '/shell') {
-    const [me, storage, ver] = (
-      await Promise.allSettled([immich.getMe(auth), immich.api('GET', '/server/storage', { auth }), immich.api('GET', '/server/version', { auth })])
-    ).map((r) => (r.status === 'fulfilled' ? r.value : null));
-    const quota = me?.quotaSizeInBytes != null;
-    return sendJson(res, 200, {
-      avatar: me?.profileImagePath ? `/_folio/api/avatar?v=${encodeURIComponent(me.profileChangedAt || '')}` : null,
-      storage: quota ? { used: me.quotaUsageInBytes || 0, size: me.quotaSizeInBytes } : storage ? { used: storage.diskUseRaw, size: storage.diskSizeRaw } : null,
-      version: ver ? `v${ver.major}.${ver.minor}.${ver.patch}` : null,
-    });
+    const me = await immich.getMe(auth).catch(() => null);
+    return sendJson(res, 200, { avatar: me?.profileImagePath ? `/_folio/api/avatar?v=${encodeURIComponent(me.profileChangedAt || '')}` : null });
   }
   if (p === '/avatar') return immich.pipe(req, res, `/users/${encodeURIComponent(user.id)}/profile-image`, { auth, cache: 'private, max-age=86400' });
 

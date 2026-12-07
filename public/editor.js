@@ -60,12 +60,6 @@ const PATHS = {
   sharing: 'M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
   move: 'M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z',
   magnify: 'M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z',
-  people: 'M13.07 10.41A5 5 0 0 0 13.07 4.59A3.39 3.39 0 0 1 15 4A3.5 3.5 0 0 1 15 11A3.39 3.39 0 0 1 13.07 10.41M5.5 7.5A3.5 3.5 0 1 1 9 11A3.5 3.5 0 0 1 5.5 7.5M7.5 7.5A1.5 1.5 0 1 0 9 6A1.5 1.5 0 0 0 7.5 7.5M16 17V19H2V17S2 13 9 13 16 17 16 17M14 17C13.86 16.22 12.67 15 9 15S4.07 16.31 4 17M15.95 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13Z',
-  heart: 'M12.1,18.55L12,18.65L11.89,18.55C7.14,14.24 4,11.39 4,8.5C4,6.5 5.5,5 7.5,5C9.04,5 10.54,6 11.07,7.36H12.93C13.46,6 14.96,5 16.5,5C18.5,5 20,6.5 20,8.5C20,11.39 16.86,14.24 12.1,18.55M16.5,3C14.76,3 13.09,3.81 12,5.08C10.91,3.81 9.24,3 7.5,3C4.42,3 2,5.41 2,8.5C2,12.27 5.4,15.36 10.55,20.03L12,21.35L13.45,20.03C18.6,15.36 22,12.27 22,8.5C22,5.41 19.58,3 16.5,3Z',
-  toolbox: 'M20 8H17V6C17 4.9 16.1 4 15 4H9C7.9 4 7 4.9 7 6V8H4C2.9 8 2 8.9 2 10V20H22V10C22 8.9 21.1 8 20 8M9 6H15V8H9V6M20 18H4V15H6V16H8V15H16V16H18V15H20V18M18 13V12H16V13H8V12H6V13H4V10H20V13H18Z',
-  archive: 'M20 21H4V10H6V19H18V10H20V21M3 3H21V9H3V3M5 5V7H19V5M10.5 11V14H8L12 18L16 14H13.5V11',
-  lockOutline: 'M12,17C10.89,17 10,16.1 10,15C10,13.89 10.89,13 12,13A2,2 0 0,1 14,15A2,2 0 0,1 12,17M18,20V10H6V20H18M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6C4.89,22 4,21.1 4,20V10C4,8.89 4.89,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z',
-  trashOutline: 'M9,3V4H4V6H5V19A2,2 0 0,0 7,21H17A2,2 0 0,0 19,19V6H20V4H15V3H9M7,6H17V19H7V6M9,8V17H11V8H9M13,8V17H15V8H13Z',
   sun: 'M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,2L14.39,5.42C13.65,5.15 12.84,5 12,5C11.16,5 10.35,5.15 9.61,5.42L12,2M3.34,7L7.5,6.65C6.9,7.16 6.36,7.78 5.94,8.5C5.5,9.24 5.25,10 5.11,10.79L3.34,7M3.36,17L5.12,13.23C5.26,14 5.53,14.78 5.95,15.5C6.37,16.24 6.91,16.86 7.5,17.37L3.36,17M20.65,7L18.88,10.79C18.74,10 18.47,9.23 18.05,8.5C17.63,7.78 17.1,7.15 16.5,6.64L20.65,7M20.64,17L16.5,17.36C17.09,16.85 17.62,16.22 18.04,15.5C18.46,14.77 18.73,14 18.87,13.21L20.64,17M12,22L9.59,18.56C10.33,18.83 11.14,19 12,19C12.82,19 13.63,18.83 14.37,18.56L12,22Z',
   night: 'M17.75,4.09L15.22,6.03L16.13,9.09L13.5,7.28L10.87,9.09L11.78,6.03L9.25,4.09L12.44,4L13.5,1L14.56,4L17.75,4.09M21.25,11L19.61,12.25L20.2,14.23L18.5,13.06L16.8,14.23L17.39,12.25L15.75,11L17.81,10.95L18.5,9L19.19,10.95L21.25,11M18.97,15.95C19.8,15.87 20.69,17.05 20.16,17.8C19.84,18.25 19.5,18.67 19.08,19.07C15.17,23 8.84,23 4.94,19.07C1.03,15.17 1.03,8.83 4.94,4.93C5.34,4.53 5.76,4.17 6.21,3.85C6.96,3.32 8.14,4.21 8.06,5.04C7.79,7.9 8.75,10.87 10.95,13.06C13.14,15.26 16.1,16.22 18.97,15.95M17.33,17.97C14.5,17.81 11.7,16.64 9.53,14.5C7.36,12.31 6.2,9.5 6.04,6.68C3.23,9.82 3.34,14.64 6.35,17.66C9.37,20.67 14.19,20.78 17.33,17.97Z',
 };
@@ -411,34 +405,11 @@ async function showList() {
           h('input', { name: 'q', type: 'search', placeholder: 'Search your photos', 'aria-label': 'Search your photos', autocomplete: 'off' }),
         )
       : h('div', { class: 'spacer' }),
-    h('div', { class: 'top-actions' }, immich ? h('a', { class: 'btn btn-ghost narrow-only', href: '/photos' }, icon('back'), 'Back to Immich') : null, themeButton, avatar),
+    h('div', { class: 'top-actions' }, immich ? h('a', { class: 'btn btn-ghost', href: '/photos' }, icon('back'), 'Back to Immich') : null, themeButton, avatar),
   );
 
-  const navLink = ([href, iconName, label]) =>
-    h('a', { class: 'nav-item', href, 'aria-current': href === '/folio' ? 'page' : null }, icon(iconName, iconName === 'album' ? 'flip' : ''), label);
-  const storage = h('div', { class: 'storage', hidden: true });
-  const status = h('div', { class: 'server-status', hidden: true });
-  const sidebar = h(
-    'nav',
-    { class: 'sidebar', 'aria-label': 'Immich' },
-    immich ? IMMICH_NAV.map((item) => (typeof item === 'string' ? h('p', { class: 'nav-group' }, item) : navLink(item))) : navLink(['/folio', 'folio', 'Folio']),
-    h('div', { class: 'side-bottom' }, storage, status, h('p', { class: 'version', title: 'The Folio version running on your server' }, `Folio ${state.meta.version}`)),
-  );
   (state.shell ||= api('/shell').catch(() => null)).then((s) => {
     if (s?.avatar) avatar.replaceChildren(h('img', { src: s.avatar, alt: '' }));
-    if (s?.storage?.size) {
-      const used = Math.min(1, s.storage.used / s.storage.size);
-      storage.replaceChildren(
-        h('p', { class: 'storage-label' }, 'Storage space'),
-        h('p', {}, `${byteSize(s.storage.used)} of ${byteSize(s.storage.size)} used`),
-        h('div', { class: `meter${used >= 0.95 ? ' meter-danger' : used >= 0.8 ? ' meter-warn' : ''}`, role: 'meter', 'aria-label': 'Storage used', 'aria-valuenow': Math.round(used * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', { style: { width: `${used * 100}%` } })),
-      );
-      storage.hidden = false;
-    }
-    if (s?.version) {
-      status.replaceChildren(h('span', { class: 'online' }, 'Server Online'), h('span', {}, s.version));
-      status.hidden = false;
-    }
   });
 
   const presets = state.meta.presets;
@@ -464,12 +435,12 @@ async function showList() {
       'div',
       { class: 'shell' },
       topbar,
-      sidebar,
       h(
         'main',
         { class: 'list' },
         h('div', { class: 'list-head' }, h('h1', {}, 'Folio'), pages.length ? h('button', { class: 'btn btn-ghost btn-small', onclick: () => newPageDialog() }, icon('plus'), 'New page') : null),
         h('div', { class: 'list-body' }, body),
+        h('p', { class: 'version', title: 'The Folio version running on your server' }, `Folio ${state.meta.version}`),
       ),
     ),
   );
@@ -479,29 +450,6 @@ async function showList() {
     history.replaceState({}, '', '/folio');
     newPageDialog({ albumIds: params.getAll('album') });
   }
-}
-
-// Immich's side bar, in Immich's order, with Folio where the Immich page puts it (see inject.js).
-const IMMICH_NAV = [
-  ['/photos', 'photos', 'Photos'],
-  ['/explore', 'magnify', 'Explore'],
-  ['/sharing', 'people', 'Sharing'],
-  ['/folio', 'folio', 'Folio'],
-  'Library',
-  ['/favorites', 'heart', 'Favorites'],
-  ['/albums', 'album', 'Albums'],
-  ['/utilities', 'toolbox', 'Utilities'],
-  ['/archive', 'archive', 'Archive'],
-  ['/locked', 'lockOutline', 'Locked Folder'],
-  ['/trash', 'trashOutline', 'Trash'],
-];
-
-// Bytes the way Immich writes them: 70.8 GiB.
-function byteSize(n) {
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) (n /= 1024), i++;
-  return `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[i]}`;
 }
 
 function statusChip(p) {
