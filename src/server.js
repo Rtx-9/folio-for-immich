@@ -44,7 +44,7 @@ import {
 } from './pages.js';
 import * as proxy from './proxy.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
-import { load, pages, save, uploadsDir } from './store.js';
+import { load, pages, randomId, save, themes, uploadsDir } from './store.js';
 import { albumEntries, FONTS, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, TEMPLATES } from './themes.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -281,6 +281,20 @@ async function editorApi(req, res, url) {
   const auth = await requireAuth(req);
   const { user } = auth;
 
+
+  // Your own saved themes.
+  if (p === '/themes' && method === 'GET') return sendJson(res, 200, { themes: themes.list(user.id) });
+  if (p === '/themes' && method === 'POST') {
+    const { name, theme } = await readJson(req);
+    if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Give the theme a name.');
+    if (themes.list(user.id).length >= 50) throw new HttpError(400, 'You can save up to 50 themes. Delete one first.');
+    const saved = themes.add(user.id, { id: randomId(6), name: name.trim().slice(0, 40), theme: sanitizeDraft({ theme }).theme });
+    return sendJson(res, 201, { theme: saved });
+  }
+  if ((m = p.match(/^\/themes\/([a-f0-9]{12})$/)) && method === 'DELETE') {
+    themes.remove(user.id, m[1]);
+    return sendJson(res, 200, { ok: true });
+  }
 
   if (p === '/albums' && method === 'GET') {
     const albums = await immich.listAlbums(auth);

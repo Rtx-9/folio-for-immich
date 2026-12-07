@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from './http.js';
 import * as immich from './immich.js';
-import { pages, randomId, save, uploadsDir } from './store.js';
+import { pages, randomId, save, themes, uploadsDir } from './store.js';
 import { albumEntries, defaultDraft, photoBlocks } from './themes.js';
 
 const RESERVED = new Set(['new', 'api', 'admin', 'login', 'static', 'folio']);
@@ -211,13 +211,14 @@ export async function repairLink(page, auth, ref) {
 
 export async function deletePage(page, auth) {
   await Promise.all(Object.values(page.links).map((link) => immich.deleteLink(auth, link.id).catch(() => {})));
-  for (const image of page.images) fs.rm(path.join(uploadsDir, image), () => {});
+  const kept = themes.files();
+  for (const image of page.images) if (!kept.has(image)) fs.rm(path.join(uploadsDir, image), () => {});
   pages.remove(page.id);
 }
 
 export function pruneImages(page) {
   const font = (f) => (f?.startsWith('file:') ? f.slice(5) : null);
-  const used = new Set(configs(page).flatMap((c) => [c.cover, c.logo, font(c.theme.heading), font(c.theme.body)]).filter(Boolean));
+  const used = new Set([...configs(page).flatMap((c) => [c.cover, c.logo, font(c.theme.heading), font(c.theme.body)]).filter(Boolean), ...themes.files()]);
   page.images = page.images.filter((image) => {
     if (used.has(image)) return true;
     fs.rm(path.join(uploadsDir, image), () => {});

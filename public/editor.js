@@ -436,9 +436,9 @@ function pageCard(p) {
   );
 }
 
-function presetGrid(selected, onPick) {
+function presetGrid(selected, onPick, list = state.meta.presets) {
   const grid = h('div', { class: 'presets' });
-  for (const p of state.meta.presets) {
+  for (const p of list) {
     grid.append(
       h(
         'button',
@@ -464,6 +464,66 @@ function presetGrid(selected, onPick) {
     );
   }
   return grid;
+}
+
+// A built-in preset sets colors and fonts; a saved theme brings everything it saved.
+function applyTheme(p) {
+  Object.assign(state.draft.theme, { preset: p.id, headingColor: '', surface: '', ...p.theme, preset: p.id });
+  changed({ rerender: true });
+}
+
+// "Your themes": the ones you saved, plus saving the current look as one.
+function myThemes(t, apply) {
+  if (state.themes === undefined) {
+    state.themes = [];
+    api('/themes')
+      .then((r) => {
+        state.themes = r.themes;
+        renderPanel();
+      })
+      .catch(() => {});
+  }
+  const mine = state.themes.map((x) => ({ id: `my-${x.id}`, name: x.name, blurb: 'Your theme', theme: x.theme, savedId: x.id }));
+  const current = mine.find((x) => x.id === t.preset);
+  const save = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, icon('plus'), 'Save this look as a theme');
+  save.addEventListener('click', () => {
+    const name = h('input', { class: 'input', maxlength: 40, placeholder: 'e.g. My wedding look', 'aria-label': 'Theme name' });
+    const ok = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Save theme');
+    const form = h('form', {}, field('Name', name, { hint: 'Saves the colors, fonts, text sizes and photo and button styles. Use it on any page.' }));
+    const m = modal({ title: 'Save as your theme', body: form, foot: [h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => m.close() }, 'Cancel'), ok] });
+    const submit = async (e) => {
+      e?.preventDefault();
+      if (!name.value.trim()) return name.focus();
+      ok.disabled = true;
+      try {
+        const { theme } = await api('/themes', { method: 'POST', body: { name: name.value, theme: state.draft.theme } });
+        state.themes.push(theme);
+        state.draft.theme.preset = `my-${theme.id}`;
+        changed({ rerender: true });
+        m.close();
+        toast(`Theme “${theme.name}” saved`);
+      } catch (err) {
+        ok.disabled = false;
+        toast(err.message, { error: true });
+      }
+    };
+    form.addEventListener('submit', submit);
+    ok.addEventListener('click', submit);
+    setTimeout(() => name.focus(), 30);
+  });
+  const remove = current
+    ? h('button', {
+        type: 'button',
+        class: 'btn btn-ghost btn-sm',
+        onclick: async () => {
+          if (!confirm(`Delete your theme “${current.name}”? Pages using it keep their look.`)) return;
+          await api(`/themes/${current.savedId}`, { method: 'DELETE' }).catch((err) => toast(err.message, { error: true }));
+          state.themes = state.themes.filter((x) => x.id !== current.savedId);
+          renderPanel();
+        },
+      }, icon('trash'), `Delete “${current.name}”`)
+    : null;
+  return h('div', { class: 'my-themes' }, mine.length ? [h('div', { class: 'label' }, 'Your themes'), presetGrid(t.preset, apply, mine)] : null, h('div', { class: 'row' }, save, remove), mine.length ? h('div', { class: 'label' }, 'Built in') : null);
 }
 
 // Tiny schematic of a template: header shape + one bar per block.
@@ -2135,10 +2195,8 @@ function designTab() {
     section(
       'Theme',
       `${state.meta.presets.length} looks to start from — tweak anything below.`,
-      presetGrid(t.preset, (p) => {
-        Object.assign(state.draft.theme, { preset: p.id, headingColor: '', surface: '', ...p.theme });
-        changed({ rerender: true });
-      }),
+      myThemes(t, applyTheme),
+      presetGrid(t.preset, applyTheme),
     ),
     section(
       'Colors',

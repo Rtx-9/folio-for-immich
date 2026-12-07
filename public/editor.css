@@ -1925,3 +1925,14 @@ img {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+
+.my-themes {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.my-themes .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

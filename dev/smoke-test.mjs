@@ -135,6 +135,18 @@ check('page uses text size, spacing and photo/button styles', styledHtml.include
 const fontRes = await req(`/_folio/img/${fontUp.data.font.slice(5)}`);
 check('uploaded font is served (and kept after publishing)', fontRes.status === 200 && fontRes.headers.get('content-type') === 'font/woff2');
 
+// --- your own themes
+const savedTheme = await api('/themes', { method: 'POST', body: { name: 'My look', theme: { ...styled.theme, accent: 'nope' } } });
+check('save your own theme', savedTheme.status === 201 && savedTheme.data.theme.name === 'My look' && savedTheme.data.theme.theme.body === fontUp.data.font && /^#[0-9a-f]{6}$/.test(savedTheme.data.theme.theme.accent));
+check('your themes are listed', (await api('/themes')).data.themes.some((t) => t.id === savedTheme.data.theme.id));
+const unstyled = (await stored(page.id)).draft;
+unstyled.theme = { ...unstyled.theme, body: 'Inter' };
+await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: unstyled } });
+await api(`/pages/${page.id}/publish`, { method: 'POST' });
+check('a font used by a saved theme is kept when the page stops using it', (await status(`/_folio/img/${fontUp.data.font.slice(5)}`)) === 200);
+await api(`/themes/${savedTheme.data.theme.id}`, { method: 'DELETE' });
+check('delete your theme', !(await api('/themes')).data.themes.some((t) => t.id === savedTheme.data.theme.id));
+
 // --- downloads off
 await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: false } } });
 check('original blocked when downloads are off', (await status(`/p/${page.slug}/m/${mine[0].id}/${assetId}/original`)) === 403);

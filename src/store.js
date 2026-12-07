@@ -31,6 +31,7 @@ export function load() {
     db = { version: 1, secret: crypto.randomBytes(32).toString('hex'), pages: [] };
     flush();
   }
+  db.themes ??= {};
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.once(signal, () => {
       flush();
@@ -54,6 +55,29 @@ export function save() {
 
 export const secret = () => db.secret;
 export const randomId = (bytes = 8) => crypto.randomBytes(bytes).toString('hex');
+
+// Themes people saved for themselves, by Immich user id.
+export const themes = {
+  list: (userId) => db.themes[userId] || [],
+  add(userId, theme) {
+    (db.themes[userId] ??= []).push(theme);
+    save();
+    return theme;
+  },
+  remove(userId, id) {
+    db.themes[userId] = themes.list(userId).filter((t) => t.id !== id);
+    save();
+  },
+  // Uploaded font files that a saved theme still uses (they must not be cleaned up).
+  files: () =>
+    new Set(
+      Object.values(db.themes)
+        .flat()
+        .flatMap((t) => [t.theme.heading, t.theme.body])
+        .filter((f) => f?.startsWith('file:'))
+        .map((f) => f.slice(5)),
+    ),
+};
 
 export const pages = {
   all: () => db.pages,
