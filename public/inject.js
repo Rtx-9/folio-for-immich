@@ -23,12 +23,18 @@
     const anchor = document.querySelector('nav a[href="/sharing"], aside a[href="/sharing"], a[href="/sharing"]');
     if (!anchor) return;
 
-    // Clone the outermost wrapper that only contains the Sharing link.
-    let template = anchor;
-    while (template.parentElement && template.parentElement.children.length === 1 && template.parentElement.tagName !== 'NAV') {
-      template = template.parentElement;
-    }
-    let after = template;
+    // The outermost wrapper that only holds a link.
+    const wrapper = (link) => {
+      let el = link;
+      while (el.parentElement && el.parentElement.children.length === 1 && el.parentElement.tagName !== 'NAV') el = el.parentElement;
+      return el;
+    };
+    // Clone a link that isn't the current page: Immich marks the current one with classes too,
+    // and a clone of it would stay highlighted.
+    const nav = anchor.closest('nav') || document;
+    const plain = [...nav.querySelectorAll('a[href^="/"]')].find((a) => a.getAttribute('aria-current') !== 'page' && !a.closest('[id^="folio"]'));
+    const template = wrapper(plain || anchor);
+    let after = wrapper(anchor);
     for (const item of ITEMS) {
       const existing = document.getElementById(item.id);
       if (existing) {

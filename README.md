@@ -10,7 +10,8 @@ clients, guests or family.
 
 - **Lives inside Immich.** A **Folio** item appears in Immich's sidebar, and you're
   signed in with your Immich account. No second login, no extra users. The editor uses
-  Immich's own colours, side bar and light/dark setting, so it feels like part of Immich.
+  Immich's own font, colours, top bar, side bar (with your storage and server version) and
+  light/dark setting, so it feels like part of Immich. The font is loaded from your Immich.
 - **Build pages from blocks:** Albums, Photos, Latest photos, Text, Quote, Divider,
   Button and Countdown (days to the big day, or just the date). Add, reorder (drag and
   drop), duplicate and delete them freely.
@@ -130,7 +131,7 @@ Back up `FOLIO_DATA` together with Immich.
 - An ntfy topic works like a password: anyone who knows it can read your notifications.
   Use a long, random one. If Folio sits behind another reverse proxy, every visitor looks
   the same to it, so "opened" messages are sent at most every 30 minutes per page.
-- The sidebar link clones Immich's own "Sharing" item. If a future Immich release
+- The sidebar link clones one of Immich's own sidebar items. If a future Immich release
   changes its markup, the link may disappear (nothing breaks; use `/folio`).
 - Built against the Immich **v3.3** API (album assets come from the timeline
   endpoints, since v3 album responses no longer include assets).

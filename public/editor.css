@@ -1,5 +1,13 @@
 /* Folio editor — styled to sit comfortably next to Immich. */
 /* Folio editor: Immich's colours, shapes and layout, so it reads as one more Immich page. */
+/* Immich's own font, streamed from the user's Immich (see serveImmichFont in server.js). */
+@font-face {
+  font-family: 'GoogleSans';
+  src: url('/_folio/font/GoogleSans.ttf') format('truetype-variations');
+  font-weight: 410 900;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   --bg: #ffffff;
   --bg-2: oklch(97% 0 0);
@@ -457,7 +465,73 @@ img {
 .shell .topbar {
   grid-column: 1 / -1;
   height: auto;
-  padding: 0 24px 0 20px;
+  gap: 32px;
+  padding: 8px 24px 8px 16px;
+}
+.shell .brand {
+  width: 208px; /* search starts at 256px, where Immich's does */
+  flex: none;
+  gap: 12px;
+  font-size: 24px;
+}
+.shell .brand-mark {
+  width: 40px;
+  height: 40px;
+}
+.top-search {
+  position: relative;
+  flex: 1;
+  max-width: 1024px;
+  color: var(--fg);
+}
+.top-search .icon {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  width: 24px;
+  height: 24px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.top-search input {
+  width: 100%;
+  height: 52px;
+  padding: 0 24px 0 56px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg-3);
+  font-size: 14px;
+}
+.top-search input::placeholder {
+  color: color-mix(in oklch, var(--fg) 75%, transparent);
+}
+.top-search input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.icon-btn .icon {
+  width: 24px;
+  height: 24px;
+}
+.icon-btn:hover {
+  background: color-mix(in oklch, var(--fg) 10%, transparent);
 }
 .sidebar {
   display: flex;
@@ -478,8 +552,73 @@ img {
   transition: background-color 0.15s, color 0.15s;
 }
 .nav-item .icon {
-  width: 20px;
-  height: 20px;
+  width: 19.25px;
+  height: 19.25px;
+}
+.icon.flip {
+  transform: scaleX(-1);
+}
+.nav-group {
+  margin: 0;
+  padding: 24px 0 24px 24px;
+  font-size: 12px;
+}
+.side-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 14px;
+}
+.storage {
+  margin-left: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  line-height: 24px;
+}
+.storage p {
+  margin: 0;
+}
+.storage-label {
+  font-weight: 500;
+}
+.meter {
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-3);
+}
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.meter-warn span {
+  background: var(--warn);
+}
+.meter-danger span {
+  background: var(--danger);
+}
+.server-status {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px 0 20px;
+}
+.online {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.online::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: oklch(72.3% 0.219 149.6);
 }
 .nav-item:hover {
   background: var(--bg-2);
@@ -490,8 +629,8 @@ img {
   color: var(--primary);
 }
 .sidebar .version {
-  margin: auto 0 0;
-  padding: 16px 0 0 20px;
+  margin: 0;
+  padding: 0 0 8px 20px;
   color: var(--muted);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
@@ -504,8 +643,27 @@ img {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 62px minmax(0, 1fr);
   }
-  .sidebar {
+  .sidebar,
+  .top-search {
     display: none;
+  }
+  .shell .topbar {
+    gap: 4px;
+    padding: 8px 12px;
+  }
+  .shell .brand {
+    width: auto;
+    font-size: 20px;
+  }
+  .shell .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .top-actions {
+    gap: 0;
+  }
+  .top-actions .btn {
+    padding: 0 12px;
   }
   .btn.narrow-only {
     display: inline-flex;
@@ -544,11 +702,26 @@ img {
   place-items: center;
   width: 28px;
   height: 28px;
+  overflow: hidden;
   border-radius: 50%;
   background: var(--primary);
   color: var(--on-primary);
   font-weight: 600;
   font-size: 12px;
+  text-decoration: none;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shell .avatar {
+  width: 40px;
+  height: 40px;
+  margin-left: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 
 /* ---- pages list ------------------------------------------------------------------- */
@@ -568,14 +741,20 @@ img {
   justify-content: space-between;
   gap: 16px;
   height: 64px;
-  padding: 8px 16px 8px 28px;
+  padding: 8px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 .list-head h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 400;
+}
+.btn-small {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 14px;
 }
 .page-grid {
   display: grid;
@@ -654,7 +833,6 @@ img {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
   font-size: 14px;
 }
 .lock .icon {

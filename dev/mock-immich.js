@@ -6,6 +6,7 @@
 //   IMMICH_URL=http://localhost:2283 node src/server.js
 //   open http://localhost:2284/auth/login and click "Sign in"
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 const captured = [];
 
@@ -25,7 +26,9 @@ const rng = (seed) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const me = { id: uuid('user-wisp'), name: 'Wisp', email: 'wisp@example.com', isAdmin: true };
+const me = { id: uuid('user-wisp'), name: 'Wisp', email: 'wisp@example.com', isAdmin: true, profileImagePath: 'upload/profile/wisp.jpg', profileChangedAt: '2026-01-01T00:00:00.000Z', quotaSizeInBytes: null };
+// Immich's hashed font file. Set MOCK_FONT to a real .ttf to see it; otherwise a stand-in.
+const FONT_FILE = '/_app/immutable/assets/GoogleSans.mock1.ttf';
 const apiKeys = new Map();
 const notifications = [];
 const friend = { id: uuid('user-friend'), name: 'Floh', email: 'floh@example.com' };
@@ -168,6 +171,7 @@ async function image(asset, size) {
 const navItem = (href, label, d) =>
   `<div><a href="${href}" class="nav-item"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="${d}"/></svg><span>${label}</span></a></div>`;
 const shell = (body) => `<!doctype html><html><head><meta charset="utf-8"><title>Immich (mock)</title>
+<link rel="preload" as="font" type="font/ttf" crossorigin href="${FONT_FILE}">
 <style>body{margin:0;font:15px system-ui;background:#000;color:#ddd;display:grid;grid-template-columns:250px 1fr;min-height:100vh}
 nav{padding:20px 12px;border-right:1px solid #222}.nav-item{display:flex;gap:16px;align-items:center;padding:12px 18px;border-radius:0 999px 999px 0;color:#ddd;text-decoration:none}
 .nav-item:hover{background:#1c1c1c}main{padding:40px}h1{font-weight:500;color:#adcbfa}button,a.btn{background:#adcbfa;color:#000;border:0;border-radius:99px;padding:10px 20px;font:inherit;cursor:pointer;text-decoration:none}</style></head>
@@ -206,6 +210,17 @@ http
         return json(res, 201, {});
       }
       if (p === '/api/notifications' && req.method === 'GET') return json(res, 200, notifications);
+      if (p === '/api/server/storage') return authed(req) ? json(res, 200, { diskSizeRaw: 239124234240, diskUseRaw: 76020000000, diskUsagePercentage: 31.79 }) : json(res, 401, {});
+      if (p === '/api/server/version') return json(res, 200, { major: 3, minor: 3, patch: 5 });
+      if (p === `/api/users/${me.id}/profile-image`) {
+        if (!authed(req)) return json(res, 401, {});
+        res.writeHead(200, { 'content-type': 'image/svg+xml' });
+        return res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#ffb400"/><circle cx="20" cy="16" r="7" fill="#fff"/><rect x="8" y="26" width="24" height="14" rx="7" fill="#fff"/></svg>');
+      }
+      if (p === FONT_FILE) {
+        res.writeHead(200, { 'content-type': 'font/ttf' });
+        return res.end(process.env.MOCK_FONT ? fs.readFileSync(process.env.MOCK_FONT) : 'mock font');
+      }
       if (p === '/api/users/me') return authed(req) ? json(res, 200, me) : json(res, 401, { message: 'Authentication required' });
 
       if (p === '/api/albums' && req.method === 'GET') {

@@ -358,6 +358,20 @@ async function editorApi(req, res, url) {
   const auth = await requireAuth(req);
   const { user } = auth;
 
+  // What Immich shows in its own top bar and side bar: profile picture, storage, server version.
+  if (p === '/shell') {
+    const [me, storage, ver] = (
+      await Promise.allSettled([immich.getMe(auth), immich.api('GET', '/server/storage', { auth }), immich.api('GET', '/server/version', { auth })])
+    ).map((r) => (r.status === 'fulfilled' ? r.value : null));
+    const quota = me?.quotaSizeInBytes != null;
+    return sendJson(res, 200, {
+      avatar: me?.profileImagePath ? `/_folio/api/avatar?v=${encodeURIComponent(me.profileChangedAt || '')}` : null,
+      storage: quota ? { used: me.quotaUsageInBytes || 0, size: me.quotaSizeInBytes } : storage ? { used: storage.diskUseRaw, size: storage.diskSizeRaw } : null,
+      version: ver ? `v${ver.major}.${ver.minor}.${ver.patch}` : null,
+    });
+  }
+  if (p === '/avatar') return immich.pipe(req, res, `/users/${encodeURIComponent(user.id)}/profile-image`, { auth, cache: 'private, max-age=86400' });
+
 
   // Notifications (one setting per person, for all their pages).
   if (p === '/settings' && method === 'GET') return sendJson(res, 200, { notify: publicSettings(settings.get(user.id)) });
@@ -602,6 +616,34 @@ async function editorApi(req, res, url) {
   throw new HttpError(404, 'Not found');
 }
 
+// ---- Immich's font ----------------------------------------------------------------------
+
+// Immich's own font (Google Sans), streamed from the user's Immich so Folio's screens match it.
+// Its file name carries a hash that changes with each Immich release; Immich's index page preloads it.
+let immichFont = null;
+async function findImmichFont() {
+  const html = await (await fetch(config.immichUrl + '/', { headers: { accept: 'text/html' } })).text();
+  return (immichFont = html.match(/\/_app\/immutable\/assets\/GoogleSans\.[\w-]+\.ttf/)?.[0] || null);
+}
+async function serveImmichFont(req, res) {
+  let file = immichFont || (await findImmichFont());
+  let up = file && (await immich.request('GET', file));
+  if (up?.statusCode === 404) {
+    up.resume();
+    file = await findImmichFont(); // Immich was updated: new hash.
+    up = file && (await immich.request('GET', file));
+  }
+  if (!up || up.statusCode !== 200) {
+    up?.resume();
+    throw new HttpError(404, 'Immich has no font to share');
+  }
+  const out = { 'content-type': 'font/ttf', 'cache-control': 'public, max-age=604800' };
+  if (up.headers['content-length']) out['content-length'] = up.headers['content-length'];
+  res.writeHead(200, out);
+  up.pipe(res);
+  res.on('close', () => up.destroy());
+}
+
 // ---- router -------------------------------------------------------------------------
 
 async function handle(req, res) {
@@ -610,6 +652,7 @@ async function handle(req, res) {
 
   if (p === '/folio' || p.startsWith('/folio/')) return sendHtml(res, 200, appHtml('editor.html'));
   if (p === '/_folio/inject.js') return serveFile(req, res, path.join(STATIC, 'inject.js'));
+  if (p === '/_folio/font/GoogleSans.ttf') return serveImmichFont(req, res);
   if (p.startsWith('/_folio/static/')) {
     const file = path.join(STATIC, path.normalize(p.slice('/_folio/static/'.length)).replace(/^(\.\.[/\\])+/, ''));
     if (!file.startsWith(STATIC + path.sep)) throw new HttpError(404, 'Not found');
