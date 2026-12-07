@@ -1152,6 +1152,11 @@ img {
   right: auto;
   left: 4px;
 }
+/* Last column: open leftwards so the menu stays inside the panel */
+.preset-cell:nth-child(3n) .menu {
+  right: 4px;
+  left: auto;
+}
 .qr-box {
   display: flex;
   align-items: center;

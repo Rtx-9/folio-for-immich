@@ -217,7 +217,7 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
   }
 
   // The whole page as one ZIP, a folder per album or block. Web size only.
-  // shortcut: no originals here (a page can pass 4 GB, which needs ZIP64 or parts); each album and block has its own originals ZIP.
+  // shortcut: no ZIP64, so no originals and at most 5000 photos (keeps web size under 4 GB); each album and block has its own ZIPs.
   if (rest === '/dl/page') {
     if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
     if (isOn(page) && !(await loadSharp())) throw new HttpError(503, 'Watermarking isn’t available on this server.');
@@ -233,15 +233,19 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
       const assets = await cached(`assets:${key}:${album.order}`, 60_000, () => immich.albumAssets(ref, { key }, album.order));
       return assets.filter((a) => !a.video).map((a) => a.id);
     };
+    const used = new Set();
+    const folders = [];
+    for (const s of sections) {
+      if (!allowed(s.ref) || albums.get(s.ref)?.missing) continue;
+      let folder = String(s.title || cfg.title || 'Photos').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80) || 'Photos';
+      for (let i = 2, first = folder; used.has(folder.toLowerCase()); i++) folder = `${first} (${i})`;
+      used.add(folder.toLowerCase());
+      folders.push({ folder, key: linkOf(s.ref).key, ids: await photoIds(s.ref).catch(() => []) });
+    }
+    if (folders.reduce((n, f) => n + f.ids.length, 0) > 5000) throw new HttpError(413, 'Too many photos for one download. Download the albums one by one.');
     async function* files() {
-      const used = new Set();
-      for (const s of sections) {
-        if (!allowed(s.ref) || albums.get(s.ref)?.missing) continue;
-        let folder = String(s.title || cfg.title || 'Photos').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 80) || 'Photos';
-        for (let i = 2, first = folder; used.has(folder.toLowerCase()); i++) folder = `${first} (${i})`;
-        used.add(folder.toLowerCase());
-        const ids = await photoIds(s.ref).catch(() => []);
-        for await (const f of webPhotos(ids, linkOf(s.ref).key, page)) yield { ...f, name: `${folder}/${f.name}` };
+      for (const { folder, key, ids } of folders) {
+        for await (const f of webPhotos(ids, key, page)) yield { ...f, name: `${folder}/${f.name}` };
       }
     }
     if (!preview) notify(page, req, 'download', `Someone downloaded all of “${cfg.title}” (web size).`, 'page');

@@ -2858,7 +2858,7 @@ function sharingTab() {
       field('Goes live', h('div', { style: { display: 'flex', gap: '8px' } }, startInput, starts ? h('button', { class: 'btn btn-ghost', onclick: () => patchPage({ sharing: { startsAt: null } }, 'Start time removed') }, 'Clear') : null), {
         hint: p.scheduled
           ? 'Until then visitors see the date and time it opens, and no photos.'
-          : 'Optional. Publish, and visitors see a “opens on…” note until this time. A time in the future also takes a live page offline until then.',
+          : 'Optional. Publish, and visitors see an “opens on…” note until this time. A time in the future also takes a live page offline until then.',
       }),
       field('Expires', h('div', { style: { display: 'flex', gap: '8px' } }, dateInput, expires ? h('button', { class: 'btn btn-ghost', onclick: () => patchPage({ sharing: { expiresAt: null } }, 'Expiry removed') }, 'Clear') : null), {
         hint: p.expired ? 'This page has expired. Pick a later date to bring it back.' : 'After this date the page shows an “expired” note and its share links stop working.',
