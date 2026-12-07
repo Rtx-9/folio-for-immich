@@ -56,6 +56,12 @@ const linkify = (escaped) =>
 
 // ---- theme ----------------------------------------------------------------------
 
+// Style switches that CSS variables can't express.
+const styleClass = (cfg) => {
+  const t = cfg.theme;
+  return ` pf-${t.photoFrame} ph-${t.photoHover} bs-${t.buttonShape} lk-${t.linkStyle}`;
+};
+
 function themeVars(cfg) {
   const t = cfg.theme;
   const h = cfg.hero;
@@ -74,6 +80,11 @@ function themeVars(cfg) {
     '--surface': t.surface || mix(t.bg, t.text, 0.05),
     '--surface-2': mix(t.surface || t.bg, t.text, t.surface ? 0.06 : 0.1),
     '--h-color': t.headingColor || t.text,
+    '--fs': `${t.textSize}px`,
+    '--lh': String(t.lineHeight / 100),
+    '--h-scale': String(t.headingSize / 100),
+    '--space': String(t.spacing / 100),
+    ...(t.photoRadius >= 0 && { '--photo-radius': `${t.photoRadius}px` }),
     '--font-h': fontStack(t.heading),
     '--font-b': fontStack(t.body),
     '--h-weight': String(weight),
@@ -388,7 +399,7 @@ export function renderIndex({ cfg, page, base, albums, origin, preview, edit }) 
     url: origin ? `${origin}${base}` : null,
     noindex: page.sharing.noindex || preview,
   })}
-<body class="view-index${edit ? ' is-editing' : ''}">
+<body class="view-index${styleClass(cfg)}${edit ? ' is-editing' : ''}">
 ${hero(cfg, albums, base)}
 <main id="content">
 ${blocksHtml(cfg, { cfg, base, albums, allowDownload, preview })}
@@ -414,7 +425,7 @@ export function renderAlbum({ cfg, page, base, album: meta, albums, origin, prev
     url: origin ? `${origin}${base}/a/${album.albumId}` : null,
     noindex: page.sharing.noindex || preview,
   })}
-<body class="view-album${edit ? ' is-editing' : ''}">
+<body class="view-album${styleClass(cfg)}${edit ? ' is-editing' : ''}">
 <nav class="topnav wrap">
   <a class="topnav-back" href="${esc(base)}">${icon('back')}<span>${esc(cfg.title)}</span></a>
   ${cfg.logo ? `<a href="${esc(base)}" class="topnav-logo">${logoHtml(cfg, 'logo-sm')}</a>` : ''}

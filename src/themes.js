@@ -92,6 +92,10 @@ export const OPTIONS = {
   dividerStyle: ['line', 'ornament', 'space'],
   dividerSize: ['s', 'm', 'l'],
   buttonStyle: ['accent', 'outline'],
+  photoFrame: ['none', 'line', 'mat', 'shadow'],
+  photoHover: ['zoom', 'lift', 'none'],
+  buttonShape: ['auto', 'square', 'rounded', 'pill'],
+  linkStyle: ['accent', 'text'],
 };
 
 const blockId = () => crypto.randomBytes(8).toString('hex');
@@ -356,6 +360,17 @@ export function sanitizeDraft(input = {}) {
       // Optional: empty means "follow the text / background colors".
       headingColor: hex(t.headingColor, ''),
       surface: hex(t.surface, ''),
+      // Text and spacing. The defaults are the original look.
+      textSize: num(t.textSize, 14, 22, 17),
+      headingSize: num(t.headingSize, 70, 150, 100),
+      lineHeight: num(t.lineHeight, 130, 200, 160),
+      spacing: num(t.spacing, 40, 200, 100),
+      // Photos and buttons. photoRadius -1 follows the corner radius.
+      photoRadius: num(t.photoRadius, -1, 40, -1),
+      photoFrame: pick(t.photoFrame, OPTIONS.photoFrame, 'none'),
+      photoHover: pick(t.photoHover, OPTIONS.photoHover, 'zoom'),
+      buttonShape: pick(t.buttonShape, OPTIONS.buttonShape, 'auto'),
+      linkStyle: pick(t.linkStyle, OPTIONS.linkStyle, 'accent'),
       headingCase: pick(t.headingCase, OPTIONS.headingCase, 'normal'),
       headingWeight: pick(t.headingWeight, OPTIONS.headingWeight, 'regular'),
       radius: num(t.radius, 0, 32, d.theme.radius),

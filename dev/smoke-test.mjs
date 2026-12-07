@@ -122,13 +122,16 @@ const octet = { 'content-type': 'application/octet-stream' };
 check('non-font upload is refused', (await api(`/pages/${page.id}/fonts`, { method: 'POST', body: Buffer.from('definitely not a font file'), json: false, headers: octet })).status === 415);
 const fontUp = await api(`/pages/${page.id}/fonts`, { method: 'POST', body: Buffer.concat([Buffer.from('wOF2'), Buffer.alloc(60)]), json: false, headers: octet });
 check('font file upload', fontUp.status === 201 && /^file:[a-z0-9]+\.woff2$/.test(fontUp.data?.font), JSON.stringify(fontUp.data));
+const plain = sanitizeDraft({}).theme;
+check('style defaults keep the original look', plain.textSize === 17 && plain.lineHeight === 160 && plain.spacing === 100 && plain.photoRadius === -1 && plain.photoHover === 'zoom' && plain.buttonShape === 'auto', JSON.stringify(plain));
 const styled = (await stored(page.id)).draft;
-styled.theme = { ...styled.theme, heading: 'google:Bebas Neue', body: fontUp.data.font, headingColor: '#ff0000', surface: '#112233' };
+styled.theme = { ...styled.theme, heading: 'google:Bebas Neue', body: fontUp.data.font, headingColor: '#ff0000', surface: '#112233', textSize: 19, spacing: 150, photoRadius: 0, photoFrame: 'mat', photoHover: 'lift', buttonShape: 'pill', linkStyle: 'text' };
 await api(`/pages/${page.id}/draft`, { method: 'PUT', body: { draft: styled } });
 await api(`/pages/${page.id}/publish`, { method: 'POST' });
 const styledHtml = await (await req(`/p/${page.slug}`)).text();
 check('page loads the Google Font and the uploaded font', styledHtml.includes('family=Bebas+Neue') && styledHtml.includes(`url("/_folio/img/${fontUp.data.font.slice(5)}") format("woff2")`));
 check('page uses the heading and card colors', styledHtml.includes('--h-color:#ff0000') && styledHtml.includes('--surface:#112233'));
+check('page uses text size, spacing and photo/button styles', styledHtml.includes('--fs:19px') && styledHtml.includes('--space:1.5') && styledHtml.includes('--photo-radius:0px') && /<body class="view-index pf-mat ph-lift bs-pill lk-text/.test(styledHtml));
 const fontRes = await req(`/_folio/img/${fontUp.data.font.slice(5)}`);
 check('uploaded font is served (and kept after publishing)', fontRes.status === 200 && fontRes.headers.get('content-type') === 'font/woff2');
 

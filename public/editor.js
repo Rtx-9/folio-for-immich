@@ -2165,6 +2165,23 @@ function designTab() {
       ),
     ),
     section(
+      'Text and spacing',
+      null,
+      field('Text size', range('theme.textSize', 14, 22, 1, (v) => `${v}px`)),
+      field('Section headings', range('theme.headingSize', 70, 150, 5, (v) => `${v}%`)),
+      field('Line spacing', range('theme.lineHeight', 130, 200, 5, (v) => (v / 100).toFixed(2))),
+      field('Space between sections', range('theme.spacing', 40, 200, 10, (v) => `${v}%`)),
+    ),
+    section(
+      'Photos and buttons',
+      null,
+      field('Photo corners', range('theme.photoRadius', -1, 40, 1, (v) => (v < 0 ? 'Auto' : `${v}px`))),
+      field('Photo frame', seg('theme.photoFrame', [{ value: 'none', label: 'None' }, { value: 'line', label: 'Line' }, { value: 'mat', label: 'Mat' }, { value: 'shadow', label: 'Shadow' }])),
+      field('On hover', seg('theme.photoHover', [{ value: 'zoom', label: 'Zoom' }, { value: 'lift', label: 'Lift' }, { value: 'none', label: 'None' }])),
+      field('Buttons', seg('theme.buttonShape', [{ value: 'auto', label: 'Auto' }, { value: 'square', label: 'Square' }, { value: 'rounded', label: 'Rounded' }, { value: 'pill', label: 'Pill' }])),
+      field('Links', seg('theme.linkStyle', [{ value: 'accent', label: 'Accent color' }, { value: 'text', label: 'Text color' }])),
+    ),
+    section(
       'Layout',
       null,
       field('Corner radius', range('theme.radius', 0, 32, 1, (v) => `${v}px`)),
