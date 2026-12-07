@@ -389,7 +389,7 @@ async function showList() {
       h(
         'div',
         { class: 'list-head' },
-        h('div', { class: 'list-title' }, brandMark(56), h('div', {}, h('h1', {}, 'Folio'), h('p', {}, 'Beautiful, shareable pages for your albums and photos.'))),
+        h('div', { class: 'list-title' }, brandMark(56), h('div', {}, h('h1', {}, 'Folio'), h('p', {}, 'Beautiful, shareable pages for your albums and photos.'), h('p', { class: 'version', title: 'The Folio version running on your server' }, `Version ${state.meta.version}`))),
         pages.length ? h('button', { class: 'btn btn-primary', onclick: () => newPageDialog() }, icon('plus'), 'New page') : null,
       ),
       body,

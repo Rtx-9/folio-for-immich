@@ -1918,3 +1918,10 @@ img {
 .modal-foot .grow {
   flex: 1;
 }
+
+.list-title .version {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
