@@ -20,7 +20,11 @@
     normal: { row: 270, cell: 230 },
     airy: { row: 320, cell: 290 },
   };
-  const media = (ref, id, size) => `${base}/m/${ref}/${id}/${size}`;
+  // `v` changes with the watermark, so browsers never reuse a copy cached before it changed.
+  const media = (ref, id, size, extra = '') => {
+    const query = [size === 'preview' && F.wm ? `v=${F.wm}` : '', extra].filter(Boolean).join('&');
+    return `${base}/m/${ref}/${id}/${size}${query ? `?${query}` : ''}`;
+  };
   const clampRatio = (r) => Math.min(3, Math.max(0.4, r || 1.5));
   const duration = (ms) => {
     if (!ms) return '';
@@ -302,7 +306,7 @@
           e.stopPropagation(); // the page-wide click handler would close the menu again
           const asset = assets[index];
           const items = [[media(ref, asset.id, 'original'), 'Original', 'Full quality']];
-          if (!asset.video) items.unshift([`${media(ref, asset.id, 'preview')}?dl=1`, 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
+          if (!asset.video) items.unshift([media(ref, asset.id, 'preview', 'dl=1'), 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
           menu(dlBtn, items, root);
         }
         else if (e.target === stage) close();
@@ -341,7 +345,7 @@
       countEl.textContent = `${index + 1} / ${assets.length}`;
       infoEl.innerHTML = [asset.caption ? `<b>${text(asset.caption)}</b>` : '', text(longDate(asset.date))].filter(Boolean).join(' · ');
       if (dlBtn) {
-        dlBtn.href = F.downloadSize === 'web' ? `${media(ref, asset.id, 'preview')}?dl=1` : media(ref, asset.id, 'original');
+        dlBtn.href = F.downloadSize === 'web' ? media(ref, asset.id, 'preview', 'dl=1') : media(ref, asset.id, 'original');
         // Immich names the original; the preview needs a name or the browser saves "preview".
         dlBtn.download = F.downloadSize === 'web' ? `photo-${index + 1}.jpg` : '';
         dlBtn.hidden = F.downloadSize === 'web' && asset.video;

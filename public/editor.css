@@ -1940,3 +1940,16 @@ img {
 .hint-error {
   color: var(--danger);
 }
+
+.wm-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wm-logo img {
+  width: 56px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--bg-3);
+}

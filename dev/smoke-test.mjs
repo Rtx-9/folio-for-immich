@@ -227,6 +227,23 @@ check('slug collisions are refused', (await api(`/pages/${other.data.page.id}`, 
 const preview = await (await req(`/_folio/preview/${page.id}?edit=1`, { headers: AUTH })).text();
 check('preview edit mode is flagged', preview.includes('is-editing') && preview.includes('"edit":true'));
 
+// --- watermark
+const original1 = `/p/${page.slug}/m/${photosBlock.id}/${picked[1].id}/original`;
+check('server can watermark', (await api('/meta')).data.watermarks === true);
+const plainPreview = Buffer.from(await (await req(`/p/${page.slug}/m/${photosBlock.id}/${picked[1].id}/preview`)).arrayBuffer());
+const wm = await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: true, downloadSize: 'original', watermark: { on: true, text: '© Smoke', position: 'sideways', logo: 'aaaaaaaaaaaaaaaaaaaa.png', opacity: 500 } } } });
+const wmSet = wm.data?.page?.sharing?.watermark;
+check('watermark settings are cleaned', wmSet?.position === 'corner' && wmSet?.logo === '' && wmSet?.opacity === 100, JSON.stringify(wmSet));
+const marked = await req(`/p/${page.slug}/m/${photosBlock.id}/${picked[1].id}/preview`);
+const markedBuf = Buffer.from(await marked.arrayBuffer());
+check('preview is watermarked', marked.status === 200 && marked.headers.get('content-type') === 'image/jpeg' && !markedBuf.equals(plainPreview), `${marked.status} ${marked.headers.get('content-type')}`);
+check('watermark forces web-size downloads', (await status(original1)) === 403 && (await status(`/p/${page.slug}/dl/${mine[0].id}/0`)) === 403);
+const wmHtml = await (await req(`/p/${page.slug}`)).text();
+check('page knows the watermark version', /"downloadSize":"web","wm":"[0-9a-f]{8}"/.test(wmHtml));
+check('watermarked web zip', (await readZip(`/p/${page.slug}/dl/${photosBlock.id}/web`)).crcOk);
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { watermark: { on: false } } } });
+check('watermark off restores originals', (await status(original1)) === 200 && (await (await req(`/p/${page.slug}`)).text()).includes('"wm":""'));
+
 // --- notifications (the mock Immich captures what would go to ntfy)
 const MOCK = process.env.IMMICH_URL || 'http://localhost:2283';
 const inbox = async () => {

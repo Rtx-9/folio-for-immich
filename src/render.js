@@ -2,6 +2,7 @@
 import { version } from './config.js';
 import { esc, safeJson } from './http.js';
 import { fontFaces, FONTS, fontStack, googleFontsHref, mix, readableOn } from './themes.js';
+import { downloadSize, version as wmVersion } from './watermark.js';
 
 const ICONS = {
   back: '<path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>',
@@ -139,7 +140,7 @@ function mergeAlbum(entry, meta, base) {
     title: entry.title.trim() || meta.title,
     description: entry.description.trim() || meta.description,
     section: entry.section,
-    coverUrl: entry.coverAssetId ? `${base}/m/${entry.albumId}/${entry.coverAssetId}/preview` : meta.coverUrl,
+    coverUrl: entry.coverAssetId ? `${base}/m/${entry.albumId}/${entry.coverAssetId}/preview${previewQuery}` : meta.coverUrl,
   };
 }
 
@@ -163,8 +164,11 @@ function orderedAlbums(cfg, albums, base) {
   return out;
 }
 
+// Set at the start of each (synchronous) render: makes preview URLs change when the watermark does.
+let previewQuery = '';
+
 function firstPhotoUrl(cfg, base) {
-  for (const b of cfg.blocks) if (b.type === 'photos' && b.photos[0]) return `${base}/m/${b.id}/${b.photos[0].id}/preview`;
+  for (const b of cfg.blocks) if (b.type === 'photos' && b.photos[0]) return `${base}/m/${b.id}/${b.photos[0].id}/preview${previewQuery}`;
   return null;
 }
 
@@ -396,14 +400,15 @@ function footer(cfg) {
   return `<footer class="site-footer wrap align-${cfg.hero.align}" data-edit="footer">${parts.join('')}${powered}</footer>`;
 }
 
-function clientConfig({ base, allowDownload, downloadSize, cfg, preview, edit }) {
-  return `<script>window.FOLIO=${safeJson({ base, allowDownload, downloadSize, gallery: cfg.gallery, preview: Boolean(preview), edit: Boolean(edit), hero: cfg.hero })}</script>
+function clientConfig({ base, allowDownload, page, cfg, preview, edit }) {
+  return `<script>window.FOLIO=${safeJson({ base, allowDownload, downloadSize: downloadSize(page), wm: wmVersion(page), gallery: cfg.gallery, preview: Boolean(preview), edit: Boolean(edit), hero: cfg.hero })}</script>
 <script src="/_folio/static/page.js?v=${version}" defer></script>`;
 }
 
 // ---- full documents ---------------------------------------------------------------
 
 export function renderIndex({ cfg, page, base, albums, origin, preview, edit }) {
+  previewQuery = wmVersion(page) ? `?v=${wmVersion(page)}` : '';
   const image = heroImage(cfg, albums, base);
   const allowDownload = page.sharing.allowDownload;
   const firstText = cfg.blocks.find((b) => b.type === 'text' && b.body.trim())?.body || '';
@@ -420,12 +425,13 @@ ${hero(cfg, albums, base)}
 ${blocksHtml(cfg, { cfg, base, albums, allowDownload, preview })}
 </main>
 ${footer(cfg)}
-${clientConfig({ base, allowDownload, downloadSize: page.sharing.downloadSize || 'original', cfg, preview, edit })}
+${clientConfig({ base, allowDownload, page, cfg, preview, edit })}
 </body>
 </html>`;
 }
 
 export function renderAlbum({ cfg, page, base, album: meta, albums, origin, preview, edit }) {
+  previewQuery = wmVersion(page) ? `?v=${wmVersion(page)}` : '';
   const allowDownload = page.sharing.allowDownload;
   const ordered = orderedAlbums(cfg, albums, base);
   const i = ordered.findIndex((a) => a.albumId === meta.albumId);
@@ -466,7 +472,7 @@ export function renderAlbum({ cfg, page, base, album: meta, albums, origin, prev
   }
 </main>
 ${footer(cfg)}
-${clientConfig({ base, allowDownload, downloadSize: page.sharing.downloadSize || 'original', cfg, preview, edit })}
+${clientConfig({ base, allowDownload, page, cfg, preview, edit })}
 </body>
 </html>`;
 }

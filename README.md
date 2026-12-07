@@ -10,10 +10,13 @@ clients, guests or family.
 
 - **Lives inside Immich.** A **Folio** item appears in Immich's sidebar, and you're
   signed in with your Immich account. No second login, no extra users.
-- **Build pages from blocks:** Albums, Photos, Text, Quote, Divider and Button. Add,
-  reorder (drag and drop), duplicate and delete them freely.
+- **Build pages from blocks:** Albums, Photos, Latest photos, Text, Quote, Divider and
+  Button. Add, reorder (drag and drop), duplicate and delete them freely.
+- **Latest photos** shows the newest photos of an album and keeps itself up to date:
+  add photos to the album in Immich and they appear on the page within a minute.
 - **Pick individual photos**, not just albums. Browse your whole library month by month,
-  open an album, or use Immich's smart search (“beach at sunset”). Add captions.
+  open an album, or use Immich's smart search (“beach at sunset”), and add a whole album
+  in one click. Add captions.
 - **Drag to resize, right in the preview:** pull the header taller or shorter, resize the
   logo, and drag the cover photo to choose which part shows. Click ✎ on any block in the
   preview to jump to its settings.
@@ -21,7 +24,9 @@ clients, guests or family.
   delivery, Photo story and Blank.
 - **18 themes** and **36 fonts** (sans, serif, display, handwriting and mono), or your
   own: **any Google Font** by name, or **upload a font file** (WOFF2, WOFF, TTF, OTF).
-  Pick any **colors** for the background, text, accent, headings and cards.
+  Pick any **colors** for the background, text, accent, headings and cards, and tune text
+  size, spacing, photo corners, frames and hover, and button and link style.
+  **Save your own look** as a theme and reuse it on other pages.
 - **4 header styles** (Cover, Banner, Split, Minimal) with free height, title size,
   alignment, photo darkening and logo size.
 - **5 album layouts:** Cards, Tiles, Editorial, Feature, or All photos (every photo
@@ -29,7 +34,12 @@ clients, guests or family.
 - **5 photo layouts** for Photos blocks: Justified, Masonry, Square, Large (one per row)
   and Carousel. Photo height, columns and spacing are adjustable.
 - **Lightbox and slideshow** with keyboard, swipe, fullscreen, video playback, captions and
-  per-photo download. **ZIP downloads** of whole albums and photo blocks.
+  per-photo download. **ZIP downloads** of whole albums and photo blocks, as **originals,
+  web size** (about 1440 px), or let the visitor choose.
+- **Watermarks** burned into the photos: your text or logo, in a corner, the center or
+  all over. Visitors can't get an unmarked copy.
+- **Notifications** on your phone when someone opens a page or downloads, via
+  [ntfy](https://ntfy.sh), a Discord webhook or a Telegram bot.
 - **Password protection, expiry dates, download on/off, hide from search engines.**
   These take effect immediately, even on a page that is already live.
 - **Draft → Publish** with a live desktop/tablet/phone preview. Custom page address
@@ -37,7 +47,7 @@ clients, guests or family.
 
 ## How it works
 
-Folio is a small Node.js service (no dependencies) that sits **in front of Immich**:
+Folio is a small Node.js service that sits **in front of Immich**:
 
 ```
 browser ──► Folio :2284 ──► Immich :2283
@@ -98,6 +108,11 @@ Back up `FOLIO_DATA` together with Immich.
 - Pages made with older versions of Folio are upgraded to blocks automatically.
 - Pages use Google Fonts, which load in the visitor's browser. Pick *System sans* /
   *System serif* if you'd rather avoid that.
+- Watermarks cover web-size photos, which is all visitors can download while a watermark
+  is on. Small grid thumbnails and videos are not marked.
+- An ntfy topic works like a password: anyone who knows it can read your notifications.
+  Use a long, random one. If Folio sits behind another reverse proxy, every visitor looks
+  the same to it, so "opened" messages are sent at most every 30 minutes per page.
 - The sidebar link clones Immich's own "Sharing" item. If a future Immich release
   changes its markup, the link may disappear (nothing breaks; use `/folio`).
 - Built against the Immich **v3.3** API (album assets come from the timeline
@@ -105,9 +120,11 @@ Back up `FOLIO_DATA` together with Immich.
 
 ## Development
 
-No build step and no npm dependencies. Node 20+.
+No build step. One npm dependency, [sharp](https://sharp.pixelplumbing.com), for
+watermarks (Folio still runs without it; watermarks are then turned off). Node 22+.
 
 ```bash
+npm install
 node dev/mock-immich.js     # fake Immich with sample albums on :2283
 node src/server.js          # Folio on :2284
 node dev/smoke-test.mjs     # end-to-end checks (password, expiry, downloads, CSRF…)

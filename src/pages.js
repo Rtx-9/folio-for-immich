@@ -219,7 +219,11 @@ export async function deletePage(page, auth) {
 
 export function pruneImages(page) {
   const font = (f) => (f?.startsWith('file:') ? f.slice(5) : null);
-  const used = new Set([...configs(page).flatMap((c) => [c.cover, c.logo, font(c.theme.heading), font(c.theme.body)]).filter(Boolean), ...themes.files()]);
+  const used = new Set([
+    ...configs(page).flatMap((c) => [c.cover, c.logo, font(c.theme.heading), font(c.theme.body)]).filter(Boolean),
+    ...themes.files(),
+    page.sharing.watermark?.logo,
+  ]);
   page.images = page.images.filter((image) => {
     if (used.has(image)) return true;
     fs.rm(path.join(uploadsDir, image), () => {});

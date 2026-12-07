@@ -1,15 +1,18 @@
 {
   "name": "folio-for-immich",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "description": "Themed, shareable client pages for your Immich albums.",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.2"
   },
   "scripts": {
     "start": "node src/server.js",
     "dev:mock": "node dev/mock-immich.js",
     "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
   }
 }

@@ -1,8 +1,10 @@
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=2284 FOLIO_DATA=/data
-RUN apk add --no-cache su-exec
-COPY package.json ./
+# Fonts are for watermark text.
+RUN apk add --no-cache su-exec fontconfig ttf-dejavu
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 COPY src ./src
 COPY public ./public
 COPY docker-entrypoint.sh /usr/local/bin/folio-entrypoint

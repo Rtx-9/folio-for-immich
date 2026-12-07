@@ -2295,6 +2295,66 @@ function designTab() {
 
 // ---- sharing tab ------------------------------------------------------------------------------
 
+function watermarkSection() {
+  const w = { on: false, text: '', logo: '', position: 'corner', opacity: 50, size: 20, ...state.page.sharing.watermark };
+  const save = (patch, message = 'Watermark saved') => patchPage({ sharing: { watermark: { ...w, ...patch } } }, message);
+  if (!state.meta.watermarks) {
+    return section('Watermark', null, h('div', { class: 'notice notice-warn' }, icon('warning'), h('p', {}, 'Watermarks need the image library “sharp”, which this server doesn’t have. Update to the latest Folio Docker image.')));
+  }
+  const text = h('input', { class: 'input', value: w.text, maxlength: 80, placeholder: '© Your Name', 'aria-label': 'Watermark text' });
+  text.addEventListener('change', () => save({ text: text.value }));
+  const file = h('input', { type: 'file', accept: 'image/png,image/webp', hidden: true });
+  const upload = h('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: () => file.click() }, icon('upload'), w.logo ? 'Replace logo' : 'Use a logo instead');
+  file.addEventListener('change', async () => {
+    const f = file.files[0];
+    if (!f) return;
+    upload.disabled = true;
+    upload.textContent = 'Uploading…';
+    try {
+      const { image } = await api(`/pages/${state.page.id}/images`, { method: 'POST', raw: f, headers: { 'content-type': f.type || 'application/octet-stream' } });
+      await save({ logo: image }, 'Logo added');
+    } catch (err) {
+      toast(err.message, { error: true });
+      upload.disabled = false;
+    }
+  });
+  const slider = (key, min, max, format) => {
+    const out = h('output', {}, format(w[key]));
+    const input = h('input', { type: 'range', min, max, step: 1, value: w[key], 'aria-label': key });
+    input.addEventListener('input', () => (out.textContent = format(Number(input.value))));
+    input.addEventListener('change', () => save({ [key]: Number(input.value) }));
+    return h('div', { class: 'range' }, input, out);
+  };
+  return section(
+    'Watermark',
+    'Burned into every web-size photo on this page. While it’s on, visitors can only download web-size photos, and videos aren’t marked.',
+    toggle(w.on, 'Watermark photos', null, { onChange: (v) => save({ on: v }, v ? 'Watermark on' : 'Watermark off') }),
+    w.on
+      ? h(
+          'div',
+          {},
+          w.logo
+            ? field(
+                'Logo',
+                h(
+                  'div',
+                  { class: 'wm-logo' },
+                  h('img', { src: `/_folio/img/${w.logo}`, alt: 'Watermark logo' }),
+                  upload,
+                  h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => save({ logo: '' }, 'Logo removed') }, 'Use text'),
+                ),
+                { hint: 'A PNG with a transparent background works best.' },
+              )
+            : field('Text', h('div', { style: { display: 'flex', gap: '8px' } }, text, upload)),
+          field('Placement', seg(w.position, [{ value: 'corner', label: 'Corner' }, { value: 'center', label: 'Center' }, { value: 'tiled', label: 'All over' }], { onPick: (v) => save({ position: v }) })),
+          field('Size', slider('size', 5, 60, (v) => `${v}%`)),
+          field('Strength', slider('opacity', 10, 100, (v) => `${v}%`)),
+          file,
+        )
+      : null,
+  );
+}
+
 // One notification address per person, shown on every page's Sharing tab.
 function notificationsSection() {
   if (!state.notify) {
@@ -2475,6 +2535,7 @@ function sharingTab() {
         toggle(p.sharing.noindex, 'Hide from search engines', 'Asks Google & co. not to list this page', { onChange: (v) => patchPage({ sharing: { noindex: v } }) }),
       ),
     ),
+    watermarkSection(),
     notificationsSection(),
     section(
       'How sharing works',

@@ -44,6 +44,7 @@ import {
 } from './pages.js';
 import * as proxy from './proxy.js';
 import { writeZip } from './zip.js';
+import { cleanWatermark, downloadSize, isOn, loadSharp, version as wmVersion, watermarked } from './watermark.js';
 import { cleanSettings, notify, send as sendNotification } from './notify.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
 import { load, pages, randomId, save, settings, themes, uploadsDir } from './store.js';
@@ -88,7 +89,7 @@ async function resolveAlbums(page, cfg, base) {
           end: album.endDate || null,
           order: album.order || 'desc',
           dateText: dateLabel(album.startDate, album.endDate),
-          coverUrl: coverId ? `${base}/m/${entry.albumId}/${coverId}/preview` : null,
+          coverUrl: coverId ? `${base}/m/${entry.albumId}/${coverId}/preview${wmVersion(page) ? `?v=${wmVersion(page)}` : ''}` : null,
           href: `${base}/a/${entry.albumId}`,
         });
       } catch (err) {
@@ -116,8 +117,10 @@ const zipName = (name, part, parts) => {
 };
 
 // Immich "preview" renders (about 1440 px JPEGs), fetched 4 at a time, in order. Videos have no web size and are left out.
-async function* webPhotos(ids, key) {
-  const get = (id) => immich.fetchBuffer(`/assets/${id}/thumbnail`, { key, query: { size: 'preview' } }).catch(() => null);
+async function* webPhotos(ids, key, page) {
+  const fetchPreview = (id) => immich.fetchBuffer(`/assets/${id}/thumbnail`, { key, query: { size: 'preview' } });
+  const get = (id) =>
+    (isOn(page) ? watermarked(page, id, async () => (await fetchPreview(id)).buffer).then((buffer) => ({ buffer, type: 'image/jpeg' })) : fetchPreview(id)).catch(() => null);
   const digits = String(ids.length).length;
   const inFlight = ids.slice(0, 4).map(get);
   for (let i = 0; i < ids.length; i++) {
@@ -180,13 +183,18 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     const cache = 'private, max-age=604800';
     if (size === 'original') {
       if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
-      if (page.sharing.downloadSize === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
+      if (downloadSize(page) === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
       if (!preview) notify(page, req, 'download', `Someone is downloading photos from “${cfg.title}”.`, 'photo');
       return immich.pipe(req, res, `/assets/${assetId}/original`, { key, cache });
     }
     // Web-size downloads are the preview image with ?dl=1, so viewing photos doesn't notify.
-    if (size === 'preview' && !preview && req.url.includes('?dl=1') && page.sharing.allowDownload) {
+    if (size === 'preview' && !preview && req.url.includes('dl=1') && page.sharing.allowDownload) {
       notify(page, req, 'download', `Someone is downloading photos from “${cfg.title}”.`, 'photo');
+    }
+    if (size === 'preview' && isOn(page)) {
+      const image = await watermarked(page, assetId, async () => (await immich.fetchBuffer(`/assets/${assetId}/thumbnail`, { key, query: { size: 'preview' } })).buffer);
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': image.length, 'cache-control': cache, 'x-content-type-options': 'nosniff' });
+      return res.end(image);
     }
     if (size === 'video') return immich.pipe(req, res, `/assets/${assetId}/video/playback`, { key, cache });
     return immich.pipe(req, res, `/assets/${assetId}/thumbnail`, { key, query: { size }, cache });
@@ -211,11 +219,12 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
         const assets = await cached(`assets:${key}:${album.order}`, 60_000, () => immich.albumAssets(ref, { key }, album.order));
         ids = assets.filter((a) => !a.video).map((a) => a.id);
       }
+      if (isOn(page) && !(await loadSharp())) throw new HttpError(503, 'Watermarking isn’t available on this server.');
       res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': zipName(`${(await zipTitle()) || 'photos'} (web size)`, 0, 1), 'cache-control': 'no-store' });
-      await writeZip(res, webPhotos(ids, key));
+      await writeZip(res, webPhotos(ids, key, page));
       return;
     }
-    if (page.sharing.downloadSize === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
+    if (downloadSize(page) === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
     const body = block ? { assetIds: picked.map((p) => p.id) } : { albumId: ref };
     const info = await cached(`dl:${key}:${block ? body.assetIds.join() : ''}`, 10 * 60_000, () => immich.api('POST', '/download/info', { key, body }));
     const archives = info?.archives || [];
@@ -306,7 +315,7 @@ async function editorApi(req, res, url) {
   let m;
 
   if (p === '/meta') {
-    return sendJson(res, 200, { version, presets: PRESETS, fonts: FONTS, options: OPTIONS, templates: templateInfo(), immichUrl: config.proxy ? '/' : null });
+    return sendJson(res, 200, { version, watermarks: Boolean(await loadSharp()), presets: PRESETS, fonts: FONTS, options: OPTIONS, templates: templateInfo(), immichUrl: config.proxy ? '/' : null });
   }
 
   // Custom header requirement blocks cross-site form posts (CSRF).
@@ -462,6 +471,11 @@ async function editorApi(req, res, url) {
       const s = body.sharing;
       if (typeof s.allowDownload === 'boolean') page.sharing.allowDownload = s.allowDownload;
       if (['original', 'web', 'choice'].includes(s.downloadSize)) page.sharing.downloadSize = s.downloadSize;
+      if (s.watermark && typeof s.watermark === 'object') {
+        const w = cleanWatermark(s.watermark, page.sharing.watermark);
+        if (w.logo && !page.images.includes(w.logo)) w.logo = ''; // only this page's own uploads
+        page.sharing.watermark = w;
+      }
       if (typeof s.noindex === 'boolean') page.sharing.noindex = s.noindex;
       if (s.expiresAt !== undefined) {
         if (s.expiresAt === null || s.expiresAt === '') page.sharing.expiresAt = null;
