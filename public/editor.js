@@ -1027,7 +1027,9 @@ function textInput(path, { placeholder, multiline = false, rows = 4, maxlength, 
   return el;
 }
 
-function seg(path, options, { rerender = false } = {}) {
+// With onPick, `path` is the current value and the choice goes to onPick instead of the draft.
+function seg(path, options, { rerender = false, onPick } = {}) {
+  const current = onPick ? path : get(path);
   const wrap = h('div', { class: 'seg', role: 'group' });
   for (const o of options) {
     wrap.append(
@@ -1035,11 +1037,12 @@ function seg(path, options, { rerender = false } = {}) {
         'button',
         {
           type: 'button',
-          'aria-pressed': String(get(path) === o.value),
+          'aria-pressed': String(current === o.value),
           title: o.title,
           onclick: () => {
             wrap.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(options[i].value === o.value)));
-            set(path, o.value, { rerender });
+            if (onPick) onPick(o.value);
+            else set(path, o.value, { rerender });
           },
         },
         o.icon ? icon(o.icon) : null,
@@ -2359,7 +2362,22 @@ function sharingTab() {
       h(
         'div',
         { style: { marginTop: '12px' } },
-        toggle(p.sharing.allowDownload, 'Allow downloads', 'Original files and ZIPs of albums and photo blocks', { onChange: (v) => patchPage({ sharing: { allowDownload: v } }) }),
+        toggle(p.sharing.allowDownload, 'Allow downloads', 'Single photos and ZIPs of albums and photo blocks', { onChange: (v) => patchPage({ sharing: { allowDownload: v } }) }),
+        p.sharing.allowDownload
+          ? field(
+              'Download size',
+              seg(
+                p.sharing.downloadSize || 'original',
+                [
+                  { value: 'original', label: 'Original' },
+                  { value: 'web', label: 'Web size' },
+                  { value: 'choice', label: 'Visitor picks' },
+                ],
+                { onPick: (v) => patchPage({ sharing: { downloadSize: v } }, 'Download size saved') },
+              ),
+              { hint: 'Web size is about 1440 px wide, small enough to post or send. With web size only, original files are never sent and videos can’t be downloaded.' },
+            )
+          : null,
         toggle(p.sharing.noindex, 'Hide from search engines', 'Asks Google & co. not to list this page', { onChange: (v) => patchPage({ sharing: { noindex: v } }) }),
       ),
     ),

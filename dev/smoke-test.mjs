@@ -1,6 +1,7 @@
 // End-to-end smoke test against the mock Immich.
 //   node dev/mock-immich.js &   node src/server.js &   node dev/smoke-test.mjs
 import fs from 'node:fs/promises';
+import { crc32 } from 'node:zlib';
 import { sanitizeDraft } from '../src/themes.js';
 
 const BASE = process.env.FOLIO_URL || 'http://localhost:2284';
@@ -103,6 +104,36 @@ const zip = await req(`/p/${page.slug}/dl/${mine[0].id}/0`);
 check('album zip download', zip.status === 200 && /attachment/.test(zip.headers.get('content-disposition')));
 const blockZip = await (await req(`/p/${page.slug}/dl/${photosBlock.id}`)).json();
 check('photos block zip lists only its photos', blockZip.parts?.[0]?.count === 3, JSON.stringify(blockZip));
+
+// --- download sizes
+const sizeTo = (downloadSize) => api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { downloadSize } } });
+const original = `/p/${page.slug}/m/${photosBlock.id}/${picked[0].id}/original`;
+check('originals download by default', (await status(original)) === 200);
+await sizeTo('web');
+check('web-only page refuses originals', (await status(original)) === 403);
+check('web-only page refuses original zips', (await status(`/p/${page.slug}/dl/${mine[0].id}/0`)) === 403 && (await status(`/p/${page.slug}/dl/${mine[0].id}`)) === 403);
+check('page script knows the download size', (await (await req(`/p/${page.slug}`)).text()).includes('"downloadSize":"web"'));
+const readZip = async (path) => {
+  const r = await req(path);
+  const buf = Buffer.from(await r.arrayBuffer());
+  const end = buf.length - 22;
+  const count = buf.readUInt32LE(end) === 0x06054b50 ? buf.readUInt16LE(end + 10) : -1;
+  const size = buf.readUInt32LE(18);
+  const first = buf.subarray(30 + buf.readUInt16LE(26), 30 + buf.readUInt16LE(26) + size);
+  return { status: r.status, type: r.headers.get('content-type'), count, crcOk: buf.readUInt32LE(14) === crc32(first) && buf.readUInt32LE(0) === 0x04034b50 };
+};
+const webBlock = await readZip(`/p/${page.slug}/dl/${photosBlock.id}/web`);
+const blockPhotos = picked.filter((p) => !p.video).length;
+check('web-size zip of a photos block', webBlock.status === 200 && webBlock.type === 'application/zip' && webBlock.count === blockPhotos && webBlock.crcOk, JSON.stringify(webBlock));
+const webAlbum = await readZip(`/p/${page.slug}/dl/${mine[0].id}/web`);
+check('web-size zip of an album skips videos', webAlbum.count === assets.assets.filter((a) => !a.video).length && webAlbum.crcOk, JSON.stringify(webAlbum));
+await sizeTo('nonsense');
+check('unknown download size is ignored', (await stored(page.id)).sharing.downloadSize === 'web');
+await sizeTo('choice');
+check('visitor-picks allows both sizes', (await status(original)) === 200 && (await readZip(`/p/${page.slug}/dl/${photosBlock.id}/web`)).status === 200);
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: false } } });
+check('downloads off refuses web zips too', (await status(`/p/${page.slug}/dl/${photosBlock.id}/web`)) === 403);
+await api(`/pages/${page.id}`, { method: 'PATCH', body: { sharing: { allowDownload: true, downloadSize: 'original' } } });
 
 // Removing a photo from the draft must not break the live page until publish.
 const live2 = (await api(`/pages/${page.id}`)).data.page.draft;

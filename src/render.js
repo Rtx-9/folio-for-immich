@@ -381,8 +381,8 @@ function footer(cfg) {
   return `<footer class="site-footer wrap align-${cfg.hero.align}" data-edit="footer">${parts.join('')}${powered}</footer>`;
 }
 
-function clientConfig({ base, allowDownload, cfg, preview, edit }) {
-  return `<script>window.FOLIO=${safeJson({ base, allowDownload, gallery: cfg.gallery, preview: Boolean(preview), edit: Boolean(edit), hero: cfg.hero })}</script>
+function clientConfig({ base, allowDownload, downloadSize, cfg, preview, edit }) {
+  return `<script>window.FOLIO=${safeJson({ base, allowDownload, downloadSize, gallery: cfg.gallery, preview: Boolean(preview), edit: Boolean(edit), hero: cfg.hero })}</script>
 <script src="/_folio/static/page.js?v=${version}" defer></script>`;
 }
 
@@ -405,7 +405,7 @@ ${hero(cfg, albums, base)}
 ${blocksHtml(cfg, { cfg, base, albums, allowDownload, preview })}
 </main>
 ${footer(cfg)}
-${clientConfig({ base, allowDownload, cfg, preview, edit })}
+${clientConfig({ base, allowDownload, downloadSize: page.sharing.downloadSize || 'original', cfg, preview, edit })}
 </body>
 </html>`;
 }
@@ -451,7 +451,7 @@ export function renderAlbum({ cfg, page, base, album: meta, albums, origin, prev
   }
 </main>
 ${footer(cfg)}
-${clientConfig({ base, allowDownload, cfg, preview, edit })}
+${clientConfig({ base, allowDownload, downloadSize: page.sharing.downloadSize || 'original', cfg, preview, edit })}
 </body>
 </html>`;
 }

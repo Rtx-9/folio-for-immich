@@ -43,6 +43,7 @@ import {
   validateSlug,
 } from './pages.js';
 import * as proxy from './proxy.js';
+import { writeZip } from './zip.js';
 import { dateLabel, renderAlbum, renderIndex, renderLocked, renderMessage } from './render.js';
 import { load, pages, randomId, save, themes, uploadsDir } from './store.js';
 import { albumEntries, FONTS, OPTIONS, photoBlocks, PRESETS, sanitizeDraft, TEMPLATES } from './themes.js';
@@ -113,6 +114,19 @@ const zipName = (name, part, parts) => {
   return `attachment; filename="${base.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(base)}`;
 };
 
+// Immich "preview" renders (about 1440 px JPEGs), fetched 4 at a time, in order. Videos have no web size and are left out.
+async function* webPhotos(ids, key) {
+  const get = (id) => immich.fetchBuffer(`/assets/${id}/thumbnail`, { key, query: { size: 'preview' } }).catch(() => null);
+  const digits = String(ids.length).length;
+  const inFlight = ids.slice(0, 4).map(get);
+  for (let i = 0; i < ids.length; i++) {
+    if (i + 4 < ids.length) inFlight.push(get(ids[i + 4]));
+    const r = await inFlight[i];
+    inFlight[i] = null;
+    if (r) yield { name: `${String(i + 1).padStart(digits, '0')}.${r.type.includes('webp') ? 'webp' : 'jpg'}`, data: r.buffer };
+  }
+}
+
 async function site(req, res, { page, cfg, base, rest, preview, edit }) {
   const blocks = new Map(photoBlocks(cfg).map((b) => [b.id, b]));
   const albumIds = new Set(albumEntries(cfg).map((a) => a.albumId));
@@ -153,18 +167,33 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     const cache = 'private, max-age=604800';
     if (size === 'original') {
       if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
+      if (page.sharing.downloadSize === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
       return immich.pipe(req, res, `/assets/${assetId}/original`, { key, cache });
     }
     if (size === 'video') return immich.pipe(req, res, `/assets/${assetId}/video/playback`, { key, cache });
     return immich.pipe(req, res, `/assets/${assetId}/thumbnail`, { key, query: { size }, cache });
   }
 
-  if ((m = rest.match(/^\/dl\/([0-9a-f-]+)(?:\/(\d+))?$/i))) {
+  if ((m = rest.match(/^\/dl\/([0-9a-f-]+)(?:\/(\d+|web))?$/i))) {
     const [, ref, part] = m;
     if (!allowed(ref)) throw new HttpError(404, 'Not found');
     if (!page.sharing.allowDownload) throw new HttpError(403, 'Downloads are turned off for this page.');
     const { key } = page.links[ref];
     const block = blocks.get(ref);
+    const zipTitle = async () => (block ? block.heading || cfg.title : (await resolveAlbums(page, cfg, base)).get(ref)?.title);
+    if (part === 'web') {
+      let ids;
+      if (block) ids = block.photos.filter((p) => !p.video).map((p) => p.id);
+      else {
+        const album = await cached(`album:${key}`, 60_000, () => immich.getAlbum(ref, { key }));
+        const assets = await cached(`assets:${key}:${album.order}`, 60_000, () => immich.albumAssets(ref, { key }, album.order));
+        ids = assets.filter((a) => !a.video).map((a) => a.id);
+      }
+      res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': zipName(`${(await zipTitle()) || 'photos'} (web size)`, 0, 1), 'cache-control': 'no-store' });
+      await writeZip(res, webPhotos(ids, key));
+      return;
+    }
+    if (page.sharing.downloadSize === 'web') throw new HttpError(403, 'Only web-size downloads are allowed on this page.');
     const body = block ? { assetIds: block.photos.map((p) => p.id) } : { albumId: ref };
     const info = await cached(`dl:${key}:${block ? body.assetIds.join() : ''}`, 10 * 60_000, () => immich.api('POST', '/download/info', { key, body }));
     const archives = info?.archives || [];
@@ -173,7 +202,7 @@ async function site(req, res, { page, cfg, base, rest, preview, edit }) {
     }
     const archive = archives[Number(part)];
     if (!archive) throw new HttpError(404, 'Not found');
-    const name = block ? block.heading || cfg.title : (await resolveAlbums(page, cfg, base)).get(ref)?.title;
+    const name = await zipTitle();
     return immich.pipe(req, res, '/download/archive', {
       key,
       method: 'POST',
@@ -392,6 +421,7 @@ async function editorApi(req, res, url) {
     if (body.sharing) {
       const s = body.sharing;
       if (typeof s.allowDownload === 'boolean') page.sharing.allowDownload = s.allowDownload;
+      if (['original', 'web', 'choice'].includes(s.downloadSize)) page.sharing.downloadSize = s.downloadSize;
       if (typeof s.noindex === 'boolean') page.sharing.noindex = s.noindex;
       if (s.expiresAt !== undefined) {
         if (s.expiresAt === null || s.expiresAt === '') page.sharing.expiresAt = null;

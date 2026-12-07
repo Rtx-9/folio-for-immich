@@ -910,8 +910,8 @@ body.lb-lock {
 
 /* download popover */
 .dl-pop {
-  position: absolute;
-  z-index: 50;
+  position: fixed;
+  z-index: 110;
   min-width: 240px;
   padding: 8px;
   border: 1px solid var(--line);
@@ -923,12 +923,16 @@ body.lb-lock {
 .dl-pop a {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 16px;
+  min-height: 44px;
   padding: 10px 12px;
+  color: var(--text);
   border-radius: 6px;
   text-decoration: none;
 }
-.dl-pop a:hover {
+.dl-pop a:hover,
+.dl-pop a:focus-visible {
   background: var(--surface);
 }
 .dl-pop small {

@@ -272,7 +272,7 @@
           <span class="lb-count" aria-live="polite"></span>
           <div class="lb-tools">
             <button class="lb-btn" data-act="play" aria-label="Play slideshow">${ICON.play}</button>
-            ${F.allowDownload ? `<a class="lb-btn" data-act="download" aria-label="Download original" download>${ICON.download}</a>` : ''}
+            ${F.allowDownload ? `<a class="lb-btn" data-act="download" aria-label="${F.downloadSize === 'web' ? 'Download' : F.downloadSize === 'choice' ? 'Download options' : 'Download original'}" download>${ICON.download}</a>` : ''}
             ${document.fullscreenEnabled ? `<button class="lb-btn" data-act="full" aria-label="Full screen">${ICON.expand}</button>` : ''}
             <button class="lb-btn" data-act="close" aria-label="Close">${ICON.close}</button>
           </div>
@@ -297,6 +297,14 @@
         else if (act === 'next') go(1);
         else if (act === 'play') setPlaying(!playing);
         else if (act === 'full') toggleFullscreen();
+        else if (act === 'download' && F.downloadSize === 'choice') {
+          e.preventDefault();
+          e.stopPropagation(); // the page-wide click handler would close the menu again
+          const asset = assets[index];
+          const items = [[media(ref, asset.id, 'original'), 'Original', 'Full quality']];
+          if (!asset.video) items.unshift([media(ref, asset.id, 'preview'), 'Web size', 'Smaller, quick to share', `photo-${index + 1}.jpg`]);
+          menu(dlBtn, items, root);
+        }
         else if (e.target === stage) close();
       });
 
@@ -328,10 +336,16 @@
     }
 
     function show() {
+      closeMenu();
       const asset = assets[index];
       countEl.textContent = `${index + 1} / ${assets.length}`;
       infoEl.innerHTML = [asset.caption ? `<b>${text(asset.caption)}</b>` : '', text(longDate(asset.date))].filter(Boolean).join(' · ');
-      if (dlBtn) dlBtn.href = media(ref, asset.id, 'original');
+      if (dlBtn) {
+        dlBtn.href = media(ref, asset.id, F.downloadSize === 'web' && !asset.video ? 'preview' : 'original');
+        // Immich names the original; the preview needs a name or the browser saves "preview".
+        dlBtn.download = F.downloadSize === 'web' ? `photo-${index + 1}.jpg` : '';
+        dlBtn.hidden = F.downloadSize === 'web' && asset.video;
+      }
 
       stage.querySelectorAll('.lb-media, .lb-spinner').forEach((n) => n.remove());
       const spinner = document.createElement('div');
@@ -450,34 +464,70 @@
       } catch {}
       return;
     }
+    const originals = e.target.closest('[data-originals]');
+    if (originals) {
+      e.preventDefault();
+      const anchor = document.querySelector(`[data-download="${CSS.escape(originals.dataset.originals)}"]`) || originals;
+      closeMenu();
+      return zipOriginals(originals.dataset.originals, anchor);
+    }
     const download = e.target.closest('[data-download]');
     if (download) {
-      document.querySelector('.dl-pop')?.remove();
+      closeMenu();
       const ref = download.dataset.download;
-      download.disabled = true;
-      try {
-        const r = await fetch(`${base}/dl/${ref}`, { credentials: 'same-origin' });
-        const { parts } = await r.json();
-        if (parts.length === 1) {
-          location.href = `${base}/dl/${ref}/0`;
-        } else if (parts.length > 1) {
-          const pop = document.createElement('div');
-          pop.className = 'dl-pop';
-          pop.innerHTML = parts
-            .map((p) => `<a href="${base}/dl/${ref}/${p.index}">Part ${p.index + 1} <small>${p.count} files · ${(p.size / 1e9).toFixed(1)} GB</small></a>`)
-            .join('');
-          const rect = download.getBoundingClientRect();
-          pop.style.top = `${rect.bottom + window.scrollY + 8}px`;
-          pop.style.left = `${Math.max(16, Math.min(rect.left + window.scrollX, document.documentElement.clientWidth - 280))}px`;
-          document.body.append(pop);
-        }
-      } finally {
-        download.disabled = false;
-      }
+      if (F.downloadSize === 'web') location.href = `${base}/dl/${ref}/web`;
+      else if (F.downloadSize === 'choice') {
+        menu(download, [
+          [`${base}/dl/${ref}/web`, 'Web size', 'Smaller, quick to share'],
+          [`${base}/dl/${ref}`, 'Original files', 'Full quality', null, ref],
+        ]);
+      } else zipOriginals(ref, download);
       return;
     }
-    if (!e.target.closest('.dl-pop')) document.querySelector('.dl-pop')?.remove();
+    if (!e.target.closest('.dl-pop')) closeMenu();
   });
+
+  // A small menu under a button: [href, title, note, saveAs?, originalsRef?] per row.
+  function menu(anchor, items, container = document.body) {
+    closeMenu();
+    const pop = document.createElement('div');
+    pop.className = 'dl-pop';
+    pop.innerHTML = items
+      .map(
+        ([href, title, note, saveAs, orig]) =>
+          `<a href="${text(href)}"${saveAs ? ` download="${text(saveAs)}"` : ''}${orig ? ` data-originals="${text(orig)}"` : ''}>${text(title)} <small>${text(note)}</small></a>`,
+      )
+      .join('');
+    const rect = anchor.getBoundingClientRect();
+    pop.style.top = `${rect.bottom + 8}px`;
+    pop.style.left = `${Math.max(16, Math.min(rect.left, document.documentElement.clientWidth - 280))}px`;
+    container.append(pop);
+    pop.querySelector('a')?.focus();
+  }
+  function closeMenu() {
+    document.querySelector('.dl-pop')?.remove();
+  }
+  window.addEventListener('scroll', closeMenu, { passive: true });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.querySelector('.dl-pop')) {
+      e.stopPropagation();
+      closeMenu();
+    }
+  }, true);
+
+  async function zipOriginals(ref, button) {
+    button.disabled = true;
+    try {
+      const r = await fetch(`${base}/dl/${ref}`, { credentials: 'same-origin' });
+      const { parts } = await r.json();
+      if (parts.length === 1) location.href = `${base}/dl/${ref}/0`;
+      else if (parts.length > 1) {
+        menu(button, parts.map((p) => [`${base}/dl/${ref}/${p.index}`, `Part ${p.index + 1}`, `${p.count} files · ${(p.size / 1e9).toFixed(1)} GB`]));
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
 
   // ---- entrance animation ------------------------------------------------------------
   if (!F.edit && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
