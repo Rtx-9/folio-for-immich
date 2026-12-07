@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Immich palette: #FA2921 red, #ED79B5 pink, #FFB400 yellow, #1E83F7 blue, #18C249 green -->
+  <defs>
+    <!-- link, drawn horizontal around 0,0 and turned -45deg -->
+    <rect id="ringA" x="-142" y="-46" width="176" height="92" rx="46"/>
+    <rect id="ringB" x="-34" y="-46" width="176" height="92" rx="46"/>
+    <clipPath id="top"><rect x="-200" y="-200" width="400" height="200"/></clipPath>
+    <clipPath id="bottom"><rect x="-200" y="0" width="400" height="200"/></clipPath>
+    <mask id="mBlue" maskUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600">
+      <rect x="-300" y="-300" width="600" height="600" fill="#fff"/>
+      <use href="#ringB" fill="none" stroke="#000" stroke-width="50" clip-path="url(#top)"/>
+    </mask>
+    <mask id="mPink" maskUnits="userSpaceOnUse" x="-300" y="-300" width="600" height="600">
+      <rect x="-300" y="-300" width="600" height="600" fill="#fff"/>
+      <use href="#ringA" fill="none" stroke="#000" stroke-width="50" clip-path="url(#bottom)"/>
+    </mask>
+    <!-- folder pieces -->
+    <rect id="front" x="40" y="196" width="318" height="200" rx="30"/>
+    <path id="split" d="M214,196 C204,268 150,300 40,330"/>
+    <mask id="mFolder" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <g transform="translate(366 314) rotate(-45)" fill="#000" stroke="#000" stroke-width="50">
+        <use href="#ringA"/><use href="#ringB"/>
+      </g>
+    </mask>
+    <mask id="mBack" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <use href="#front" fill="#000" stroke="#000" stroke-width="20"/>
+    </mask>
+    <mask id="mSplit" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <use href="#split" fill="none" stroke="#000" stroke-width="20"/>
+    </mask>
+    <clipPath id="cFront"><use href="#front"/></clipPath>
+  </defs>
+
+  <g transform="translate(256 256) scale(.95) translate(-267.5 -281)">
+  <g mask="url(#mFolder)">
+    <path mask="url(#mBack)" fill="#FA2921"
+      d="M40,150 a30,30 0 0 1 30,-30 h86 a24,24 0 0 1 18.7,9 l20,25 h133 a30,30 0 0 1 30,30 v150 h-318 z"/>
+    <g clip-path="url(#cFront)" mask="url(#mSplit)">
+      <use href="#front" fill="#18C249"/>
+      <path fill="#FFB400" d="M30,186 H214 C204,268 150,300 40,330 L30,334 z"/>
+    </g>
+  </g>
+
+  <g transform="translate(366 314) rotate(-45)" fill="none" stroke-width="30">
+    <use href="#ringA" stroke="#1E83F7" mask="url(#mBlue)"/>
+    <use href="#ringB" stroke="#ED79B5" mask="url(#mPink)"/>
+  </g>
+  </g>
+</svg>
