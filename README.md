@@ -27,6 +27,9 @@ clients, guests or family.
   Pick any **colors** for the background, text, accent, headings and cards, and tune text
   size, spacing, photo corners, frames and hover, and button and link style.
   **Save your own look** as a theme and reuse it on other pages.
+- **Motion:** pages open with a short intro, photos fade up as visitors scroll and settle
+  in as they load, and the Lively setting adds a parallax cover. Off for anyone whose
+  device asks for less motion.
 - **4 header styles** (Cover, Banner, Split, Minimal) with free height, title size,
   alignment, photo darkening and logo size.
 - **5 album layouts:** Cards, Tiles, Editorial, Feature, or All photos (every photo
@@ -34,7 +37,8 @@ clients, guests or family.
 - **5 photo layouts** for Photos blocks: Justified, Masonry, Square, Large (one per row)
   and Carousel. Photo height, columns and spacing are adjustable.
 - **Lightbox and slideshow** with keyboard, swipe, fullscreen, video playback, captions and
-  per-photo download. **ZIP downloads** of whole albums and photo blocks, as **originals,
+  per-photo download. Links ending in `#p=<album or block>.<photo>` open straight to
+  that photo, even through the password page. **ZIP downloads** of whole albums and photo blocks, as **originals,
   web size** (about 1440 px), or let the visitor choose.
 - **Watermarks** burned into the photos: your text or logo, in a corner, the center or
   all over. Visitors can't get an unmarked copy.

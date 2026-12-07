@@ -498,6 +498,10 @@ export function renderLocked({ cfg, base, error }) {
     <button class="btn btn-accent" type="submit">View photos</button>
   </form>
 </main>
+<script>
+  // Keep a photo link (#p=…) through the password step: the redirect after unlocking inherits it.
+  if (location.hash) document.querySelector('.lock-card').action += location.hash;
+</script>
 </body>
 </html>`;
 }

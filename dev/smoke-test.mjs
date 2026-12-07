@@ -86,6 +86,7 @@ check('unpublished page is 404', (await status(`/p/${page.slug}`)) === 404);
 await api(`/pages/${page.id}/publish`, { method: 'POST' });
 const live = await req(`/p/${page.slug}`);
 const html = await live.text();
+check('title words are wrapped for the intro', /<h1 class="hero-title">(<span class="w" style="--i:\d+">[^<]+<\/span>\s*)+<\/h1>/.test(html));
 check('published page is 200', live.status === 200);
 check('user text is escaped', !html.includes('<script>alert(1)') && html.includes('&lt;script&gt;'));
 check('photos block is embedded with captions', html.includes(`id="photos-${photosBlock.id}"`) && html.includes('"caption":"Hello"'));
@@ -222,6 +223,7 @@ check('locked page shows password form', (await status(`/p/${page.slug}`)) === 4
 check('locked media is refused', (await status(`/p/${page.slug}/m/${mine[0].id}/${assetId}/thumbnail`)) === 401);
 const form = (pw) => ({ method: 'POST', json: false, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `password=${pw}` });
 check('wrong password rejected', (await req(`/p/${page.slug}/unlock`, form('nope'))).status === 401);
+check('password page keeps a photo link through unlocking', (await (await req(`/p/${page.slug}`)).text()).includes('action += location.hash'));
 const unlock = await req(`/p/${page.slug}/unlock`, form('hunter22'));
 const cookie = unlock.headers.get('set-cookie')?.split(';')[0];
 check('right password unlocks', unlock.status === 303 && Boolean(cookie));

@@ -555,6 +555,19 @@
     }
   }
 
+  // ---- photo links: #p=<ref>.<asset> opens that photo --------------------------------
+  const deep = location.hash.match(/^#p=([0-9a-f-]{16,36})\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i);
+  if (deep) {
+    // Drop the hash first, so closing the photo or reloading doesn't open it again.
+    history.replaceState(history.state, '', location.pathname + location.search);
+    loadRef(deep[1])
+      .then((list) => {
+        const i = list.findIndex((a) => a.id === deep[2]);
+        if (i >= 0) lightbox.open(deep[1], list, i);
+      })
+      .catch(() => {});
+  }
+
   // ---- scroll reveal and developing images ------------------------------------------
   [...document.querySelectorAll('.card, .tile, .row, .missing, .inline-head, .group-title, .text-block, .quote, .block-heading')].forEach(reveal);
   // Server-rendered photos (album covers…) fade in as they load. Already-loaded ones stay put.
