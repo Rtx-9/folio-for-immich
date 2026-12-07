@@ -2025,11 +2025,30 @@ function photoPicker({ title, single = false, albumId = null, exclude = new Set(
     }
   }
 
+  // A block holds at most 1000 photos (see sanitizePhotos).
+  const MAX_PHOTOS = 1000;
+  const selectAll = h('button', { type: 'button', class: 'btn btn-outline', hidden: true });
   async function showAlbum(id) {
     holder.replaceChildren(spinner());
+    selectAll.hidden = true;
     try {
       const { assets } = await api(`/albums/${id}/assets`);
       holder.replaceChildren(assets.length ? gridOf(assets) : h('p', { class: 'muted' }, 'This album is empty.'));
+      const free = assets.filter((a) => !exclude.has(a.id));
+      if (single || !free.length) return;
+      const room = Math.max(0, MAX_PHOTOS - exclude.size);
+      const all = () => free.every((a) => selected.has(a.id));
+      const label = () => (all() ? 'Clear selection' : `Select all ${Math.min(free.length, room)}`);
+      selectAll.textContent = label();
+      selectAll.title = free.length > room ? `A block holds up to ${MAX_PHOTOS} photos, so only the first ${room} are selected.` : '';
+      selectAll.hidden = false;
+      selectAll.onclick = () => {
+        if (all()) for (const a of free) selected.delete(a.id);
+        else for (const a of free.slice(0, room)) selected.set(a.id, a);
+        holder.replaceChildren(gridOf(assets));
+        selectAll.textContent = label();
+        update();
+      };
     } catch (err) {
       holder.replaceChildren(errorBox(err));
     }
@@ -2059,7 +2078,7 @@ function photoPicker({ title, single = false, albumId = null, exclude = new Set(
       controls.replaceChildren();
       showLibrary();
     } else if (name === 'album') {
-      controls.replaceChildren(albumSelect);
+      controls.replaceChildren(albumSelect, selectAll);
       loadAlbums().then((albums) => {
         albumSelect.replaceChildren(...albums.map((a) => h('option', { value: a.id }, a.name || 'Untitled')));
         const pageAlbum = state.draft.blocks.flatMap((b) => (b.type === 'albums' ? b.albums : []))[0]?.albumId;
