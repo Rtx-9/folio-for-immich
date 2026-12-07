@@ -25,7 +25,7 @@ clients, guests or family.
   preview to jump to its settings, or click a title, heading or text and type.
 - **7 ready-made templates:** Wedding, Portfolio, Event recap, Travel journal, Client
   delivery, Photo story and Blank.
-- **21 themes** and **36 fonts** (sans, serif, display, handwriting and mono), or your
+- **9 simple themes** and **36 fonts** (sans, serif, display, handwriting and mono), or your
   own: **any Google Font** by name, or **upload a font file** (WOFF2, WOFF, TTF, OTF).
   Pick any **colors** for the background, text, accent, headings and cards, and tune text
   size, spacing, photo corners, frames and hover, and button and link style.

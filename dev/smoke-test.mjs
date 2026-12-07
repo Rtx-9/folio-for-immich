@@ -59,12 +59,12 @@ const font = await req('/_folio/font/GoogleSans.ttf');
 check("Immich's font is passed through", font.status === 200 && font.headers.get('content-type') === 'font/ttf', font.status);
 const { data: shell } = await api('/shell');
 check('the Immich profile picture is shown', Boolean(shell?.avatar) && (await status(shell.avatar, AUTH)) === 200, JSON.stringify(shell));
-check('templates and presets are offered',meta.templates.length >= 6 && meta.presets.length >= 15 && Object.keys(meta.fonts).length >= 30);
+check('templates and presets are offered',meta.templates.length >= 6 && meta.presets.length >= 8 && Object.keys(meta.fonts).length >= 30);
 
-const created = await api('/pages', { method: 'POST', body: { title: 'Smoke test', preset: 'midnight', template: 'event', albumIds: [mine[0].id] } });
+const created = await api('/pages', { method: 'POST', body: { title: 'Smoke test', preset: 'ink', template: 'event', albumIds: [mine[0].id] } });
 check('create page from template', created.status === 201 && created.data.page.draft.blocks.some((b) => b.type === 'photos'), JSON.stringify(created.data).slice(0, 200));
 const page = created.data.page;
-check('a new page gets the full look of its preset', page.draft.theme.motion === 'lively' && page.draft.theme.photoHover === 'lift' && page.draft.theme.buttonShape === 'pill', JSON.stringify(page.draft.theme));
+check('a new page gets the full look of its preset', page.draft.theme.preset === 'ink' && page.draft.theme.bg === '#0e0e0e' && page.draft.theme.buttonShape === 'pill', JSON.stringify(page.draft.theme));
 check('share link created for owned album', page.linked.includes(mine[0].id));
 
 const draft = structuredClone(page.draft);
